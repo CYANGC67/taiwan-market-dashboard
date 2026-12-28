@@ -1,43 +1,45 @@
 'use strict';
-/* 台股看盤終端 v2026.12.28.2
+/* 台股看盤終端 v2026.12.28.3
    資料來源：
    - 台股個股：鉅亨 ws.api.cnyes.com（CORS *，每批最多 200 檔）
-   - 美股期貨（ES/NQ/YM）：新浪 hq.sinajs.cn script 標籤（gbk，每 8 秒重載）
-   - 加權/日經/KOSPI/上證/深證/恒生：東方財富 push2 節點 82/48 輪替
-     （fetch，逾時 4 秒，失敗換節點；亞股兩節點皆失敗才用新浪備援，
-       加權改用 global.json MIS 快照備援，每 8 秒）
-   - 櫃買/費半：站內快照 data/global.json（每 8 秒重抓）
-   - 當日分時：東財 trends2（加權/亞股）/新浪 minLine_1d（期貨）每 60 秒；
+   - 美股期貨（ES/NQ/YM）/加權/日經/KOSPI/上證/深證/恒生：瀏覽器直連
+     東方財富 push2 節點 82/48 輪替（CORS 允許跨域，fetch 逾時 4 秒、
+     失敗換節點，每 5 秒）。期貨 secid 103.ES00Y/NQ00Y/YM00Y；ES/NQ 即時，
+     YM 東財源本身延遲約 10 分鐘，卡片明標。新浪 hq.sinajs.cn 因 Referer
+     防盜鏈，從 github.io 載入一律 403，故不再使用。
+   - 櫃買/費半：站內快照 data/global.json（每 5 秒重抓）；直連失敗時
+     global.json 快照當備援（只採用比現有資料新者，明標來源與時間）。
+   - 當日分時：東財 trends2（期貨/加權/亞股）每 60 秒；
      櫃買/費半用 global.json intraday 快照分時。與價格同來源同延遲，
      嚴禁用多日日線假裝分時；休市顯示最近交易日並標日期。
    - 主檔/歷史：data/master.json、data/history.json
    原則：失敗保留上一筆真實資料並標示，絕不產生模擬數字。 */
 
-var VERSION = 'v2026.12.28.2';
+var VERSION = 'v2026.12.28.3';
 var WATCHLIST_KEY = 'tw-market-dashboard-watchlist-v1';
 var DEFAULT_WATCHLIST = ['1569', '8033', '4991', '2455', '3081', '6442', '4979', '6426', '3324', '3017'];
 var CNYES_CHUNK = 200;
-var REFRESH_MS = 8000;
+var REFRESH_MS = 5000;
 var SCAN_MS = 25000;
 
 /* 指數定義（顯示順序） */
 var INDEX_DEFS = [
   { key: 'TAIEX', label: '台股加權',      kind: 'eastmoney', eastmoney: '100.TWII', snapshotFallback: true },
   { key: 'OTC',   label: '櫃買指數',      kind: 'snapshot' },
-  { key: 'ES',    label: 'S&P 500 期貨',  kind: 'sina', sina: 'hf_ES', sinaMin: 'ES' },
-  { key: 'NQ',    label: 'Nasdaq 期貨',   kind: 'sina', sina: 'hf_NQ', sinaMin: 'NQ' },
-  { key: 'YM',    label: '道瓊期貨',      kind: 'sina', sina: 'hf_YM', sinaMin: 'YM' },
+  { key: 'ES',    label: 'S&P 500 期貨',  kind: 'eastmoney', eastmoney: '103.ES00Y', snapshotFallback: true },
+  { key: 'NQ',    label: 'Nasdaq 期貨',   kind: 'eastmoney', eastmoney: '103.NQ00Y', snapshotFallback: true },
+  { key: 'YM',    label: '道瓊期貨',      kind: 'eastmoney', eastmoney: '103.YM00Y', snapshotFallback: true, knownDelayNote: '延遲約10分' },
   { key: 'SOX',   label: '費城半導體',    kind: 'snapshot' },
-  { key: 'NKY',   label: '日經 225',      kind: 'eastmoney', eastmoney: '100.N225', sina: 'b_NKY' },
-  { key: 'KOSPI', label: 'KOSPI',         kind: 'eastmoney', eastmoney: '100.KS11', sina: 'b_KOSPI' },
-  { key: 'SSE',   label: '上證指數',      kind: 'eastmoney', eastmoney: '1.000001', sina: 'sh000001' },
-  { key: 'SZSE',  label: '深證成指',      kind: 'eastmoney', eastmoney: '0.399001', sina: 'sz399001' },
-  { key: 'HSI',   label: '恒生指數',      kind: 'eastmoney', eastmoney: '100.HSI',  sina: 'b_HSI' }
+  { key: 'NKY',   label: '日經 225',      kind: 'eastmoney', eastmoney: '100.N225', snapshotFallback: true },
+  { key: 'KOSPI', label: 'KOSPI',         kind: 'eastmoney', eastmoney: '100.KS11', snapshotFallback: true },
+  { key: 'SSE',   label: '上證指數',      kind: 'eastmoney', eastmoney: '1.000001', snapshotFallback: true },
+  { key: 'SZSE',  label: '深證成指',      kind: 'eastmoney', eastmoney: '0.399001', snapshotFallback: true },
+  { key: 'HSI',   label: '恒生指數',      kind: 'eastmoney', eastmoney: '100.HSI',  snapshotFallback: true }
 ];
 /* 已知延遲來源：快照類 OTC/SOX，落後顯示琥珀色「延遲約 X 分」；
    若落後超過 20 分鐘視為快照真的停更，升級紅色「過期」。
    加權改東財即時主源，不再列已知延遲（快照備援帶 delay_note/stale 時仍算）。 */
-var KNOWN_DELAYED = { OTC: 1, SOX: 1 };
+var KNOWN_DELAYED = { OTC: 1, SOX: 1, YM: 1 };
 var DELAYED_RED_THRESHOLD_MIN = 20;
 
 var state = {
@@ -77,6 +79,7 @@ INDEX_DEFS.forEach(function (d) {
     key: d.key, label: d.label, kind: d.kind,
     sina: d.sina || null, eastmoney: d.eastmoney || null,
     sinaMin: d.sinaMin || null, snapshotFallback: !!d.snapshotFallback,
+    knownDelayNote: d.knownDelayNote || null,
     price: null, prev: null, time: null, source: null,
     delayNote: null, stale: false,
     intraday: null, intradayError: null, /* {date,points:[{t,m,price}],prev,source,updatedAt} */
@@ -412,7 +415,7 @@ function applyLiveQuote(idx, parsed, source) {
   if (parsed.prev != null && parsed.prev > 0) idx.prev = parsed.prev;
   idx.time = parsed.time;
   idx.source = source;
-  idx.delayNote = null;
+  idx.delayNote = idx.knownDelayNote || null;
   idx.stale = false;
   idx.liveEverOk = true;
   idx.lastError = null;
@@ -547,7 +550,8 @@ function fetchEastmoneyParsed(path, startIdx, parser) {
       if (!parsed) throw new Error('回傳無有效資料');
       return parsed;
     }).catch(function (err) {
-      if (offset + 1 < EASTMONEY_HOSTS.length) return attempt(offset + 1); /* 換節點重試 */
+      /* 節點偶回空回應：兩節點輪替最多試 4 次 */
+      if (offset + 1 < EASTMONEY_HOSTS.length * 2) return attempt(offset + 1);
       throw err;
     });
   }
@@ -561,9 +565,9 @@ function fetchEastmoneyOne(def, startIdx) {
     startIdx, parseEastmoney);
 }
 
-/* 東財一輪（加權＋亞股）：先東財（節點輪替），亞股失敗的檔才用新浪備援，
-   加權失敗靠 global.json MIS 快照備援（applyGlobalSeed 只採用較新者）；
-   皆失敗保留上一筆並標 lastError，過期判斷走既有 indexStatus。 */
+/* 東財一輪（期貨＋加權＋亞股）：節點輪替直連；失敗者靠 global.json
+   快照備援（applyGlobalSeed 只採用較新者）或保留上一筆並標 lastError，
+   過期判斷走既有 indexStatus。新浪備援已移除（Referer 防盜鏈 403）。 */
 function loadEastIndices() {
   if (asiaLoading) return Promise.resolve(null);
   asiaLoading = true;
@@ -583,7 +587,7 @@ function loadEastIndices() {
       .map(function (r) { return r.key; });
     var failed = results.filter(function (r) { return !r.ok; });
     if (okKeys.length) state.eastmoneyUpdatedAt = new Date();
-    state.eastmoneyError = okKeys.length ? null : '東財兩節點皆失敗';
+    state.eastmoneyError = okKeys.length ? null : '東財兩節點皆失敗，顯示快照/上一筆';
     state.asiaFallbackCount = 0;
     if (!failed.length) {
       state.asiaError = null;
@@ -591,42 +595,18 @@ function loadEastIndices() {
       renderBanners();
       return { okKeys: okKeys, fallbackKeys: [], failedKeys: [] };
     }
-    /* 無新浪備援者（加權）：標錯誤，價格由快照備援/上一筆接手 */
-    var noSinaFailed = failed.filter(function (r) { return !state.indices[r.key].sina; });
-    noSinaFailed.forEach(function (r) {
-      state.indices[r.key].lastError = '東財失敗，顯示快照/上一筆';
+    failed.forEach(function (r) {
+      state.indices[r.key].lastError = '東財直連失敗，顯示快照/上一筆';
     });
-    var sinaFailed = failed.filter(function (r) { return !!state.indices[r.key].sina; });
-    if (!sinaFailed.length) {
-      state.asiaError = null;
-      renderIndices();
-      renderBanners();
-      return {
-        okKeys: okKeys, fallbackKeys: [],
-        failedKeys: noSinaFailed.map(function (r) { return r.key; })
-      };
-    }
-    var fallbackSymbols = sinaFailed.map(function (r) {
-      return state.indices[r.key].sina;
-    });
-    return loadSina(fallbackSymbols, false).then(function (sinaRes) {
-      state.asiaFallbackCount = sinaRes.okKeys.length;
-      if (sinaRes.failedKeys.length) {
-        sinaRes.failedKeys.forEach(function (key) {
-          state.indices[key].lastError = '東財與新浪皆失敗';
-        });
-        state.asiaError = '東財與新浪皆失敗（' + sinaRes.failedKeys.join('、') + '），顯示上一筆';
-      } else {
-        state.asiaError = null;
-      }
-      renderIndices();
-      renderBanners();
-      return {
-        okKeys: okKeys, fallbackKeys: sinaRes.okKeys,
-        failedKeys: sinaRes.failedKeys.concat(
-          noSinaFailed.map(function (r) { return r.key; }))
-      };
-    });
+    state.asiaError = failed.length
+      ? '東財直連失敗（' + failed.map(function (r) { return r.key; }).join('、') + '），顯示快照/上一筆'
+      : null;
+    renderIndices();
+    renderBanners();
+    return {
+      okKeys: okKeys, fallbackKeys: [],
+      failedKeys: failed.map(function (r) { return r.key; })
+    };
   });
   return resultPromise.then(function (res) {
     asiaLoading = false;
@@ -638,7 +618,7 @@ function loadEastIndices() {
 }
 
 /* ================= 當日分時走勢 =================
-   來源與價格同源：加權/亞股=東財 trends2、期貨=新浪 minLine_1d、
+   來源與價格同源：期貨/加權/亞股=東財 trends2、
    櫃買/費半=global.json intraday 快照。每 60 秒重抓（快照隨 global.json），
    失敗保留上一份分時並在卡片標示。休市時來源回最近交易日，日期照實標示。 */
 var INTRADAY_SESSIONS = { /* 台北時間分鐘 [起,訖]，午休分段 */
@@ -900,7 +880,7 @@ function loadFuturesIntraday() {
 }
 
 function loadIntraday() {
-  return Promise.all([loadEastIntraday(), loadFuturesIntraday()]);
+  return loadEastIntraday(); /* 期貨分時同走東財 trends2（103.*） */
 }
 
 /* canvas 分時線：昨收虛線基準、依漲跌紅綠分段、午休壓縮＋斷線＋標示 */
@@ -1138,13 +1118,11 @@ function indexStatus(idx, now) {
 function maybeRefetchOverdue(idx, status) {
   if (!status.overdue) return;
   if (Date.now() - state.startedAt < 10000) return; /* 啟動寬限期 */
-  var group = idx.kind === 'eastmoney' ? 'asia'
-    : (idx.kind === 'sina' ? 'sina' : 'global');
+  var group = idx.kind === 'eastmoney' ? 'asia' : 'global';
   var last = state.lastRefetchAt[group] || 0;
   if (Date.now() - last < 15000) return; /* 每來源最多 15 秒自動重抓一次 */
   state.lastRefetchAt[group] = Date.now();
   if (group === 'asia') loadEastIndices();
-  else if (group === 'sina') loadSina(SINA_FUTURE_SYMBOLS, true);
   else loadGlobal().then(renderIndices).catch(renderIndices);
 }
 
@@ -1162,7 +1140,7 @@ function renderIndices() {
       lagText = formatLag(st.lagSec);
     }
     var sourceText = idx.source ||
-      (def.kind === 'eastmoney' ? '東方財富' : def.kind === 'sina' ? '新浪財經' : '站內快照');
+      (def.kind === 'eastmoney' ? '東方財富' : '站內快照');
     if (idx.delayNote) sourceText += '・' + idx.delayNote;
     if (idx.lastError && idx.price != null) sourceText += '・更新失敗，顯示上一筆';
     var meta = intradayMeta(idx);
@@ -1188,14 +1166,11 @@ function renderIndices() {
 
   var notes = [];
   if (state.eastmoneyError) {
-    notes.push('東財失敗，亞股改用新浪備援');
+    notes.push(state.eastmoneyError);
   } else if (state.eastmoneyUpdatedAt) {
-    notes.push('東財更新 ' + fmtTaipeiTime(state.eastmoneyUpdatedAt) +
-      (state.asiaFallbackCount ? '（亞股 ' + state.asiaFallbackCount + ' 檔新浪備援）' : ''));
+    notes.push('東財直連更新 ' + fmtTaipeiTime(state.eastmoneyUpdatedAt));
   }
-  if (state.asiaError) notes.push(state.asiaError);
-  if (state.sinaUpdatedAt) notes.push('新浪更新 ' + fmtTaipeiTime(state.sinaUpdatedAt));
-  else if (state.sinaError) notes.push('新浪失敗（' + state.sinaError + '），顯示種子/上一筆');
+  if (state.asiaError && !state.eastmoneyError) notes.push(state.asiaError);
   if (state.globalGeneratedAt) notes.push('快照產生 ' + fmtTaipeiDateTime(state.globalGeneratedAt));
   else if (state.globalError) notes.push('快照失敗（' + state.globalError + '）');
   $('indicesNote').textContent = notes.join('｜') || '載入中…';
@@ -1979,9 +1954,8 @@ function loadDataFiles() {
   });
 }
 
-/* 價格每 8 秒一輪；分時每 60 秒（includeIntraday 時一併重抓，如啟動/手動/回前景） */
+/* 價格每 5 秒一輪；分時每 60 秒（includeIntraday 時一併重抓，如啟動/手動/回前景） */
 function refreshRealtime(includeIntraday) {
-  loadSina(SINA_FUTURE_SYMBOLS, true);
   loadEastIndices();
   if (includeIntraday) loadIntraday();
   loadGlobal().then(function () { renderIndices(); renderBanners(); })
@@ -2099,13 +2073,13 @@ function init() {
   }, 1000);
   $('taipeiClock').textContent = fmtTaipeiTime(new Date());
 
-  /* 每 8 秒：價格（東財/新浪/快照）+ 自選 */
+  /* 每 5 秒：價格（東財直連/快照備援）+ 自選 */
   setInterval(function () {
     if (document.hidden) return;
     refreshRealtime(false);
   }, REFRESH_MS);
 
-  /* 每 60 秒：當日分時（東財 trends2 + 新浪期貨分時；櫃買/費半隨快照） */
+  /* 每 60 秒：當日分時（東財 trends2；櫃買/費半隨快照） */
   setInterval(function () {
     if (document.hidden) return;
     loadIntraday();
