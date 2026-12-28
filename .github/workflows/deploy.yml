@@ -90,10 +90,15 @@ jobs:
       - name: Fetch global indices snapshot
         run: python3 scripts/fetch_global.py
 
+      # AI 投資功能資料（法人/新聞/美股收盤/事件）；失敗不擋部署，
+      # 腳本本身會把錯誤寫進 ai.json，頁面顯示來源狀態。
+      - name: Build AI data (institutional/news/US close/events)
+        run: python3 scripts/build_ai_data.py || echo "build_ai_data failed; keeping committed data/ai.json if present"
+
       - name: Assemble dist
         run: |
           mkdir -p dist
-          cp index.html app.js style.css dist/
+          cp index.html app.js style.css ai.js ai.css dist/
           cp -r data dist/
           touch dist/.nojekyll
           ls -la dist dist/data
