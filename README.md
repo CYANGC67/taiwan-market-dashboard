@@ -1,5 +1,7 @@
 # 外部看盤網站（GitHub Pages 靜態站）
 
+目前版本：v2026.12.28.2
+
 台股即時看盤＋全球指數，部署在 GitHub Pages。前端是純靜態
 `index.html` / `app.js` / `style.css`，資料由 `scripts/` 兩支 Python
 腳本（僅標準函式庫）在 GitHub Actions 產生 `data/*.json`，再一起

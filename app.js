@@ -1,5 +1,5 @@
 'use strict';
-/* 台股看盤終端 v2026.12.28.1
+/* 台股看盤終端 v2026.12.28.2
    資料來源：
    - 台股個股：鉅亨 ws.api.cnyes.com（CORS *，每批最多 200 檔）
    - 美股期貨（ES/NQ/YM）：新浪 hq.sinajs.cn script 標籤（gbk，每 8 秒重載）
@@ -13,7 +13,7 @@
    - 主檔/歷史：data/master.json、data/history.json
    原則：失敗保留上一筆真實資料並標示，絕不產生模擬數字。 */
 
-var VERSION = 'v2026.12.28.1';
+var VERSION = 'v2026.12.28.2';
 var WATCHLIST_KEY = 'tw-market-dashboard-watchlist-v1';
 var DEFAULT_WATCHLIST = ['1569', '8033', '4991', '2455', '3081', '6442', '4979', '6426', '3324', '3017'];
 var CNYES_CHUNK = 200;
@@ -1549,7 +1549,9 @@ function hotStockRow(item, rank, mainText, subText) {
 function renderHot() {
   var quoted = quotedMasterStocks();
   if (!quoted.length) {
-    var msg = state.master.length ? '等待全市場掃描…' : '股票主檔尚未載入。';
+    var msg = state.master.length ? '等待全市場掃描…'
+      : state.dataErrors.master ? '股票主檔載入失敗，請按上方「重試載入資料」。'
+      : '股票主檔載入中…';
     $('hotIndustries').innerHTML = '<div class="empty-state">' + msg + '</div>';
     $('hotByAmount').innerHTML = '<div class="empty-state">' + msg + '</div>';
     $('hotByVolumePrice').innerHTML = '<div class="empty-state">' + msg + '</div>';
@@ -1674,7 +1676,9 @@ function renderRadar() {
   var quoted = quotedMasterStocks();
   if (!quoted.length) {
     box.innerHTML = '<div class="empty-state">' +
-      (state.master.length ? '等待全市場掃描…' : '股票主檔尚未載入，無法計算雷達。') + '</div>';
+      (state.master.length ? '等待全市場掃描…'
+        : state.dataErrors.master ? '股票主檔載入失敗，無法計算雷達。請按上方「重試載入資料」。'
+        : '股票主檔載入中…') + '</div>';
     $('radarNote').textContent = '等待掃描…';
     return;
   }
@@ -1811,7 +1815,28 @@ function detailCell(label, value, cls) {
     '<div class="detail-value ' + (cls || '') + '">' + value + '</div></div>';
 }
 
+/* 詳情彈窗渲染失敗也要收尾：顯示錯誤＋重試/關閉，絕不停在「載入中…」 */
 function renderModal() {
+  try {
+    renderModalInner();
+  } catch (err) {
+    var code = state.modalCode;
+    if (!code) return;
+    $('modalBody').innerHTML =
+      '<h2 class="modal-title" id="modalTitle">詳情載入失敗</h2>' +
+      '<div class="empty-state">股票 ' + esc(code) + ' 詳情顯示失敗（' +
+      esc(err && err.message ? err.message : '未知錯誤') +
+      '）。請重試，或關閉後再點一次。</div>' +
+      '<div class="modal-actions">' +
+      '<button type="button" class="btn" id="modalRetryBtn">重試</button>' +
+      '<button type="button" class="btn btn-ghost" id="modalErrorCloseBtn">關閉</button>' +
+      '</div>';
+    $('modalRetryBtn').addEventListener('click', renderModal);
+    $('modalErrorCloseBtn').addEventListener('click', closeModal);
+  }
+}
+
+function renderModalInner() {
   var code = state.modalCode;
   if (!code) return;
   var q = state.quotes[code];
@@ -1868,7 +1893,14 @@ function renderModal() {
     renderSearchDropdown();
   });
   $('modalRefreshBtn').addEventListener('click', function () {
-    fetchCnyes([code]).then(renderModal).catch(renderModal);
+    var btn = $('modalRefreshBtn');
+    btn.disabled = true;
+    btn.textContent = '更新中…';
+    fetchCnyes([code]).then(renderModal).catch(function () {
+      renderModal();
+      var b = $('modalRefreshBtn');
+      if (b) b.textContent = '更新失敗，再試一次';
+    });
   });
 }
 
@@ -1877,11 +1909,13 @@ function openModal(code) {
   $('modalOverlay').hidden = false;
   renderModal();
   $('modalCloseBtn').focus();
-  /* 若尚無報價（例如從搜尋外路徑開啟），補抓一次 */
+  /* 若尚無報價（例如從搜尋外路徑開啟），補抓一次；失敗也重繪顯示「尚無報價」，不卡載入 */
   if (!state.quotes[code]) {
     fetchCnyes([code]).then(function () {
       if (state.modalCode === code) renderModal();
-    }).catch(function () {});
+    }).catch(function () {
+      if (state.modalCode === code) renderModal();
+    });
   }
 }
 function closeModal() {

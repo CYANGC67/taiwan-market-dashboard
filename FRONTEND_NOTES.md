@@ -1,4 +1,4 @@
-# 外部看盤網站 — 前端說明（v2026.12.28.1）
+# 外部看盤網站 — 前端說明（v2026.12.28.2）
 
 純靜態三檔：`index.html`、`style.css`、`app.js`。無第三方字型/腳本，首屏只載本地 CSS/JS；
 新浪 script 為動態載入、不擋首屏。資料契約見任務說明（`data/master.json`、`data/history.json`、`data/global.json`，同目錄相對路徑）。

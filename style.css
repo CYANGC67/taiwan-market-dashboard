@@ -1,4 +1,4 @@
-/* 台股看盤終端 v2026.12.28.1 — 深色終端風格，純 CSS，無外部字型 */
+/* 台股看盤終端 v2026.12.28.2 — 深色終端風格，純 CSS，無外部字型 */
 :root{
   --bg:#0b0e13; --panel:#12161d; --panel-2:#161c26; --border:#232a35; --border-soft:#1b212c;
   --text:#e6e9ee; --muted:#8b94a3; --faint:#5d6675;
@@ -10,6 +10,8 @@
   --radius:8px;
 }
 *{box-sizing:border-box}
+/* hidden 必須贏過任何 display 設定，否則彈窗/橫幅會一直顯示關不掉 */
+[hidden]{display:none!important}
 html,body{margin:0;padding:0}
 body{
   background:var(--bg); color:var(--text);
