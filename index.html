@@ -11,7 +11,7 @@
 <header class="topbar">
   <div class="brand">
     <h1>台股看盤終端</h1>
-    <span class="version" id="versionTag">v2026.12.28.4</span>
+    <span class="version" id="versionTag">v2026.12.28.5</span>
   </div>
   <div class="topbar-meta">
     <span class="clock-wrap">台北 <strong id="taipeiClock">--:--:--</strong></span>
@@ -36,8 +36,7 @@
     <div class="index-card skeleton-card"><span class="muted">指數載入中…</span></div>
   </div>
   <p class="source-line">
-    來源：台股加權、日經、KOSPI、上證、深證、恒生為東方財富即時（每 8 秒重抓，亞股失敗改新浪備援、加權改站內快照備援，卡片標實際來源）；
-    S&amp;P／Nasdaq／道瓊期貨為新浪財經即時；櫃買、費半為站內快照 data/global.json（顯示快照資料時間）。
+    來源：美股期貨、台股加權、日經、KOSPI、上證、深證、恒生為東方財富批次直連即時（每 5 秒，失敗改 CNBC 備援並明標延遲，再失敗退站內快照）；台指期日盤／夜盤為鉅亨即時；櫃買、費半為站內快照 data/global.json（顯示快照產生與資料時間）。
     卡片走勢為當日分時（與價格同來源，每 60 秒重抓；午休壓縮斷線，休市顯示最近交易日並標日期）。
     開盤中落後超過 2 分鐘會標示過期／延遲並自動重抓該來源；已收盤只顯示資料時間，不警告落後。
   </p>
@@ -248,8 +247,8 @@
 
 
 <footer class="footer">
-  <span>台股看盤終端 <strong>v2026.12.28.4</strong></span>
-  <span class="muted">資料來源：鉅亨網（台股個股）、東方財富（加權／亞股指數）、新浪財經（美股期貨、亞股備援）、站內快照（櫃買／費半）。報價可能延遲，交易前請以券商為準。本站不提供投資建議。</span>
+  <span>台股看盤終端 <strong>v2026.12.28.5</strong></span>
+  <span class="muted">資料來源：鉅亨網（台股個股、台指期）、東方財富（美股期貨／加權／亞股指數）、CNBC（直連失敗備援）、站內快照（櫃買／費半）。報價可能延遲，交易前請以券商為準。本站不提供投資建議。</span>
   <span class="muted" id="footerStatus"></span>
 </footer>
 

@@ -69,8 +69,23 @@ YAHOO_INDICES = {
     "SZSE": ("399001.SZ", "延遲約10-20分鐘"),
     "HSI": ("^HSI", "延遲約10-20分鐘"),
 }
-ALL_KEYS = ["TAIEX", "OTC", "SOX", "ES", "NQ", "YM",
+ALL_KEYS = ["TAIEX", "OTC", "TXF", "SOX", "ES", "NQ", "YM",
             "NKY", "KOSPI", "SSE", "SZSE", "HSI"]
+
+# Eastmoney batch (ulist) primary for futures/Asia: realtime, one request.
+# Yahoo (delayed 10-20 min) is only the fallback when Eastmoney fails.
+EM_HOSTS = ["82.push2.eastmoney.com", "48.push2.eastmoney.com",
+            "7.push2.eastmoney.com", "17.push2.eastmoney.com",
+            "29.push2.eastmoney.com", "40.push2.eastmoney.com"]
+EM_SECID = {
+    "ES": "103.ES00Y", "NQ": "103.NQ00Y", "YM": "103.YM00Y",
+    "NKY": "100.N225", "KOSPI": "100.KS11", "SSE": "1.000001",
+    "SZSE": "0.399001", "HSI": "100.HSI",
+}
+EM_SOURCE = "東方財富（快照）"
+CNYES_TXF_URL = ("https://ws.api.cnyes.com/ws/api/v1/quote/quotes/"
+                 "TWF:TXF:FUTURES")
+TXF_SOURCE = "鉅亨期貨（快照累積分時）"
 
 
 def log(msg: str) -> None:
@@ -199,6 +214,11 @@ def accumulate_intraday(existing_entry: dict | None,
     """
     stamp = datetime.fromisoformat(time_iso).astimezone(TAIPEI)
     date = stamp.strftime("%Y-%m-%d")
+    # Night session (15:00-05:00) belongs to the evening's trading date:
+    # after midnight keep accumulating into the previous date's series.
+    if stamp.hour < 6:
+        from datetime import timedelta
+        date = (stamp - timedelta(days=1)).strftime("%Y-%m-%d")
     hhmm = stamp.strftime("%H:%M")
     points: list[list] = []
     prev_intraday = (existing_entry or {}).get("intraday")
@@ -211,8 +231,68 @@ def accumulate_intraday(existing_entry: dict | None,
                 points.append([pt[0], round(float(pt[1]), 2)])
     points = [p for p in points if p[0] != hhmm]
     points.append([hhmm, round(price, 2)])
-    points.sort(key=lambda p: p[0])
+    points.sort(key=lambda p: (int(p[0][:2]) < 6, p[0]))
     return {"date": date, "points": points}
+
+
+def fetch_eastmoney_batch() -> dict[str, dict]:
+    secids = ",".join(EM_SECID.values())
+    path = ("/api/qt/ulist.np/get?fltt=2&invt=2&secids=" + secids +
+            "&fields=f2,f3,f12,f13,f14,f18,f124")
+    key_by_secid = {v: k for k, v in EM_SECID.items()}
+    last_err = None
+    for host in EM_HOSTS:
+        try:
+            payload = fetch_json("https://" + host + path, timeout=10, retries=1)
+            diff = (payload.get("data") or {}).get("diff") or []
+            out: dict[str, dict] = {}
+            for row in diff:
+                key = key_by_secid.get(f"{row.get('f13')}.{row.get('f12')}")
+                price = to_float(row.get("f2"))
+                if not key or price is None or price <= 0:
+                    continue
+                prev = to_float(row.get("f18"))
+                ts = row.get("f124")
+                stamp = (datetime.fromtimestamp(ts, tz=timezone.utc)
+                         if isinstance(ts, (int, float)) and ts > 0
+                         else datetime.now(timezone.utc))
+                entry = {
+                    "price": round(price, 2),
+                    "prev": None if prev is None else round(prev, 2),
+                    "time": iso_taipei(stamp),
+                    "source": EM_SOURCE,
+                }
+                if key == "YM":  # Eastmoney YM feed itself lags ~10 min
+                    entry["delay_note"] = "延遲約10分鐘"
+                out[key] = entry
+            if out:
+                return out
+            last_err = RuntimeError(f"{host}: empty diff")
+        except Exception as err:
+            last_err = err
+    raise RuntimeError(f"Eastmoney batch failed on all hosts: {last_err}")
+
+
+def fetch_txf() -> dict:
+    payload = fetch_json(CNYES_TXF_URL, timeout=10, retries=2)
+    rows = payload.get("data") or []
+    if not rows:
+        raise RuntimeError("Cnyes TXF: empty data")
+    row = rows[0]
+    price = to_float(row.get("6"))
+    if price is None or price <= 0:
+        raise RuntimeError("Cnyes TXF: no price")
+    prev = to_float(row.get("21"))
+    ts = row.get("200007")
+    stamp = (datetime.fromtimestamp(ts, tz=timezone.utc)
+             if isinstance(ts, (int, float)) and ts > 0
+             else datetime.now(timezone.utc))
+    return {
+        "price": round(price, 2),
+        "prev": None if prev is None else round(prev, 2),
+        "time": iso_taipei(stamp),
+        "source": TXF_SOURCE,
+    }
 
 
 # ------------------------------------------------------------------ main ---
@@ -253,11 +333,15 @@ def main() -> int:
 
     mis_fresh: dict[str, dict] = {}
     yahoo_fresh: dict[str, dict] = {}
+    em_fresh: dict[str, dict] = {}
+    txf_fresh: dict | None = None
     errors: dict[str, str] = {}
 
     # MIS (TAIEX/OTC price) and all Yahoo symbols in parallel.
     with ThreadPoolExecutor(max_workers=8) as pool:
-        futures = {pool.submit(fetch_mis): "MIS"}
+        futures = {pool.submit(fetch_mis): "MIS",
+                   pool.submit(fetch_eastmoney_batch): "EM",
+                   pool.submit(fetch_txf): "TXF"}
         for key, (symbol, _note) in YAHOO_INDICES.items():
             futures[pool.submit(fetch_yahoo, symbol)] = key
         for fut in as_completed(futures):
@@ -270,6 +354,10 @@ def main() -> int:
                 continue
             if tag == "MIS":
                 mis_fresh.update(result)
+            elif tag == "EM":
+                em_fresh.update(result)
+            elif tag == "TXF":
+                txf_fresh = result
             else:
                 yahoo_fresh[tag] = result
 
@@ -296,6 +384,26 @@ def main() -> int:
                     existing.get(key), entry["time"], entry["price"])
                 indices[key] = entry
                 continue
+        elif key == "TXF" and txf_fresh is not None:
+            entry = dict(txf_fresh)
+            entry["spark"] = []
+            entry["intraday"] = accumulate_intraday(
+                existing.get(key), entry["time"], entry["price"])
+            indices[key] = entry
+            continue
+        elif key in em_fresh:
+            entry = dict(em_fresh[key])
+            spark = (yahoo_fresh.get(key) or {}).get("spark") or \
+                (existing.get(key) or {}).get("spark") or []
+            out_entry = {
+                "price": entry["price"], "prev": entry["prev"],
+                "time": entry["time"], "source": entry["source"],
+                **({"delay_note": entry["delay_note"]}
+                   if entry.get("delay_note") else {}),
+                "spark": spark,
+            }
+            indices[key] = out_entry
+            continue
         elif key in yahoo_fresh:
             entry = dict(yahoo_fresh[key])
             entry["source"] = YAHOO_SOURCE
@@ -331,11 +439,12 @@ def main() -> int:
         else:
             indices[key] = {
                 "price": None, "prev": None, "time": None,
-                "source": MIS_SOURCE if key in ("TAIEX", "OTC") else YAHOO_SOURCE,
+                "source": (MIS_SOURCE if key in ("TAIEX", "OTC")
+                           else TXF_SOURCE if key == "TXF" else YAHOO_SOURCE),
                 **({"delay_note": delay_note} if delay_note else {}),
                 "spark": [],
                 **({"intraday": {"date": None, "points": []}}
-                   if key in ("TAIEX", "OTC", "SOX") else {}),
+                   if key in ("TAIEX", "OTC", "TXF", "SOX") else {}),
                 "stale": True,
             }
             log(f"WARNING: {key} has no previous value; emitting null stale")
