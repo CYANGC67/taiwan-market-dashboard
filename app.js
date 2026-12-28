@@ -542,7 +542,7 @@ function parseEastmoney(json) {
 }
 
 /* 東財通用抓取：起始節點失敗（或回傳無效）換另一節點重試 */
-function fetchEastmoneyParsed(path, startIdx, parser) {
+function fetchEastmoneyParsed(path, startIdx, parser, maxAttempts) {
   function attempt(offset) {
     var host = EASTMONEY_HOSTS[(startIdx + offset) % EASTMONEY_HOSTS.length];
     return fetchJson(host + path, EASTMONEY_TIMEOUT_MS).then(function (json) {
@@ -551,7 +551,7 @@ function fetchEastmoneyParsed(path, startIdx, parser) {
       return parsed;
     }).catch(function (err) {
       /* 節點偶回空回應：兩節點輪替最多試 4 次 */
-      if (offset + 1 < EASTMONEY_HOSTS.length * 2) return attempt(offset + 1);
+      if (offset + 1 < (maxAttempts || EASTMONEY_HOSTS.length * 2)) return attempt(offset + 1);
       throw err;
     });
   }
@@ -813,7 +813,7 @@ function loadEastIntraday() {
     var path = '/api/qt/stock/trends2/get?secid=' + encodeURIComponent(def.eastmoney) +
       '&fields1=f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13' +
       '&fields2=f51,f52,f53,f54,f55,f56,f57,f58&ndays=1&iscr=0&iscca=0';
-    return fetchEastmoneyParsed(path, startIdx, parseEastTrends)
+    return fetchEastmoneyParsed(path, startIdx, parseEastTrends, 6)
       .then(function (parsed) {
         var idx = state.indices[def.key];
         parsed.source = '東財';
