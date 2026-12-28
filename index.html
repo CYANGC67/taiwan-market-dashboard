@@ -6,12 +6,13 @@
 <title>台股看盤終端</title>
 <meta name="description" content="台股自選、產業類股、異常雷達與全球指數即時看盤">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="ai.css">
 </head>
 <body>
 <header class="topbar">
   <div class="brand">
     <h1>台股看盤終端</h1>
-    <span class="version" id="versionTag">v2026.12.28.3</span>
+    <span class="version" id="versionTag">v2026.12.28.4</span>
   </div>
   <div class="topbar-meta">
     <span class="clock-wrap">台北 <strong id="taipeiClock">--:--:--</strong></span>
@@ -126,8 +127,129 @@
   </section>
 </main>
 
+<section class="panel ai-panel" id="aiPanel" aria-label="AI 投資功能">
+  <div class="panel-head">
+    <h2>AI 投資功能</h2>
+    <span class="panel-note" id="aiNote">資料載入中…</span>
+  </div>
+
+  <!-- 到價提醒觸發橫幅（任何分頁都看得到） -->
+  <div class="ai-alert-banner" id="aiAlertBanner" hidden role="alert">
+    <span class="ai-alert-banner-text" id="aiAlertBannerText"></span>
+    <button type="button" class="btn btn-small" id="aiAlertBannerClose">知道了</button>
+  </div>
+
+  <div class="ai-tabs" role="tablist" aria-label="AI 功能分頁">
+    <button type="button" class="ai-tab-btn is-active" id="aiTabBtn-briefing" data-ai-tab="briefing" role="tab" aria-selected="true" aria-controls="aiTab-briefing">簡報</button>
+    <button type="button" class="ai-tab-btn" id="aiTabBtn-health" data-ai-tab="health" role="tab" aria-selected="false" aria-controls="aiTab-health">健康檢查</button>
+    <button type="button" class="ai-tab-btn" id="aiTabBtn-institutional" data-ai-tab="institutional" role="tab" aria-selected="false" aria-controls="aiTab-institutional">法人</button>
+    <button type="button" class="ai-tab-btn" id="aiTabBtn-events" data-ai-tab="events" role="tab" aria-selected="false" aria-controls="aiTab-events">事件</button>
+    <button type="button" class="ai-tab-btn" id="aiTabBtn-rotation" data-ai-tab="rotation" role="tab" aria-selected="false" aria-controls="aiTab-rotation">輪動</button>
+    <button type="button" class="ai-tab-btn" id="aiTabBtn-alerts" data-ai-tab="alerts" role="tab" aria-selected="false" aria-controls="aiTab-alerts">提醒</button>
+    <button type="button" class="ai-tab-btn" id="aiTabBtn-ask" data-ai-tab="ask" role="tab" aria-selected="false" aria-controls="aiTab-ask">問股</button>
+    <button type="button" class="ai-tab-btn" id="aiTabBtn-backtest" data-ai-tab="backtest" role="tab" aria-selected="false" aria-controls="aiTab-backtest">回測</button>
+    <button type="button" class="ai-tab-btn" id="aiTabBtn-portfolio" data-ai-tab="portfolio" role="tab" aria-selected="false" aria-controls="aiTab-portfolio">持股</button>
+  </div>
+
+  <!-- 1 盤前簡報 + 2 異常股為什麼動 -->
+  <div class="ai-tab-panel" id="aiTab-briefing" role="tabpanel" aria-labelledby="aiTabBtn-briefing">
+    <div id="aiBriefingBody"><div class="empty-state">簡報載入中…</div></div>
+    <h3 class="ai-subhead">異常股為什麼動</h3>
+    <div id="aiAbnormalBody"><div class="empty-state">等待全市場掃描…</div></div>
+  </div>
+
+  <!-- 3 自選健康檢查 -->
+  <div class="ai-tab-panel" id="aiTab-health" role="tabpanel" aria-labelledby="aiTabBtn-health" hidden>
+    <div id="aiHealthBody"><div class="empty-state">健康檢查計算中…</div></div>
+  </div>
+
+  <!-- 4 法人籌碼雷達 -->
+  <div class="ai-tab-panel" id="aiTab-institutional" role="tabpanel" aria-labelledby="aiTabBtn-institutional" hidden>
+    <div id="aiInstBody"><div class="empty-state">法人資料載入中…</div></div>
+  </div>
+
+  <!-- 5 事件日曆 -->
+  <div class="ai-tab-panel" id="aiTab-events" role="tabpanel" aria-labelledby="aiTabBtn-events" hidden>
+    <div id="aiEventsBody"><div class="empty-state">事件資料載入中…</div></div>
+  </div>
+
+  <!-- 6 族群資金輪動 -->
+  <div class="ai-tab-panel" id="aiTab-rotation" role="tabpanel" aria-labelledby="aiTabBtn-rotation" hidden>
+    <div id="aiRotationBody"><div class="empty-state">等待產業聚合…</div></div>
+  </div>
+
+  <!-- 7 到價提醒 -->
+  <div class="ai-tab-panel" id="aiTab-alerts" role="tabpanel" aria-labelledby="aiTabBtn-alerts" hidden>
+    <div class="ai-form" aria-label="新增到價提醒">
+      <label class="ai-field">
+        <span class="ai-field-label">自選股</span>
+        <select class="ai-select" id="aiAlertCodeSelect"></select>
+      </label>
+      <label class="ai-field">
+        <span class="ai-field-label">或輸入代碼（優先）</span>
+        <input class="ai-input" id="aiAlertCodeInput" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="例：2330">
+      </label>
+      <label class="ai-field">
+        <span class="ai-field-label">方向</span>
+        <select class="ai-select" id="aiAlertDir">
+          <option value="above">漲到</option>
+          <option value="below">跌到</option>
+        </select>
+      </label>
+      <label class="ai-field">
+        <span class="ai-field-label">價格（元）</span>
+        <input class="ai-input" id="aiAlertPrice" type="number" min="0" step="any" inputmode="decimal" placeholder="例：250">
+      </label>
+      <button type="button" class="btn" id="aiAlertAddBtn">新增提醒</button>
+    </div>
+    <p class="ai-form-msg" id="aiAlertMsg" aria-live="polite"></p>
+    <div id="aiAlertsBody"><div class="empty-state">尚無到價提醒</div></div>
+    <p class="source-line">提醒保存在此瀏覽器（localStorage），每 8 秒以即時報價檢查一次。<strong>頁面開著才會提醒，關閉不通知</strong>；瀏覽器通知需授權，被拒絕時只用頁面橫幅提醒。觸發後標記已觸發、不重複跳出，可刪除後重新設定。</p>
+  </div>
+
+  <!-- 8 AI 問股 -->
+  <div class="ai-tab-panel" id="aiTab-ask" role="tabpanel" aria-labelledby="aiTabBtn-ask" hidden>
+    <div class="ai-form" aria-label="問股">
+      <label class="ai-field ai-field-grow">
+        <span class="ai-field-label">輸入代碼或名稱，可加問題關鍵字</span>
+        <input class="ai-input" id="aiAskInput" type="text" autocomplete="off" spellcheck="false" placeholder="例：4991 貴嗎／環宇 法人／2330">
+      </label>
+      <button type="button" class="btn" id="aiAskBtn">查詢</button>
+    </div>
+    <div id="aiAskBody">
+      <div class="empty-state">輸入代碼（4–6 碼）或股票名稱查詢；可加「貴嗎／目標價」看估值段、「法人」看籌碼段。規則式查詢，非即時 AI 生成。</div>
+    </div>
+  </div>
+
+  <!-- 9 訊號回測 -->
+  <div class="ai-tab-panel" id="aiTab-backtest" role="tabpanel" aria-labelledby="aiTabBtn-backtest" hidden>
+    <div id="aiBacktestBody"><div class="empty-state">回測計算中…</div></div>
+  </div>
+
+  <!-- 10 持股組合 -->
+  <div class="ai-tab-panel" id="aiTab-portfolio" role="tabpanel" aria-labelledby="aiTabBtn-portfolio" hidden>
+    <div class="ai-form" aria-label="新增持股">
+      <label class="ai-field">
+        <span class="ai-field-label">代碼</span>
+        <input class="ai-input" id="aiPfCode" type="text" autocomplete="off" spellcheck="false" placeholder="例：4991">
+      </label>
+      <label class="ai-field">
+        <span class="ai-field-label">股數（股）</span>
+        <input class="ai-input" id="aiPfShares" type="number" min="0" step="any" inputmode="decimal" placeholder="例：1000">
+      </label>
+      <button type="button" class="btn" id="aiPfAddBtn">新增持股</button>
+    </div>
+    <p class="ai-form-msg" id="aiPfMsg" aria-live="polite"></p>
+    <div id="aiPortfolioBody"><div class="empty-state">尚無持股，輸入代碼與股數新增（同代碼再次新增會合併股數）。</div></div>
+    <p class="source-line">持股保存在此瀏覽器（localStorage），市值以即時報價計算；相關係數用近 31 日日報酬。僅供組合檢視，不是投資建議。</p>
+  </div>
+
+  <p class="source-line" id="aiPanelSource">AI 區塊資料來源：站內 data/ai.json（美股收盤、法人、新聞、事件）＋即時報價與近 31 日歷史。本區塊為規則式摘要與查詢，非即時 AI 生成，不提供投資建議。</p>
+</section>
+
+
 <footer class="footer">
-  <span>台股看盤終端 <strong>v2026.12.28.3</strong></span>
+  <span>台股看盤終端 <strong>v2026.12.28.4</strong></span>
   <span class="muted">資料來源：鉅亨網（台股個股）、東方財富（加權／亞股指數）、新浪財經（美股期貨、亞股備援）、站內快照（櫃買／費半）。報價可能延遲，交易前請以券商為準。本站不提供投資建議。</span>
   <span class="muted" id="footerStatus"></span>
 </footer>
@@ -140,5 +262,6 @@
 </div>
 
 <script src="app.js"></script>
+<script src="ai.js"></script>
 </body>
 </html>

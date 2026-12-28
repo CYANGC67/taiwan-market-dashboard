@@ -1,5 +1,5 @@
 'use strict';
-/* 台股看盤終端 v2026.12.28.3
+/* 台股看盤終端 v2026.12.28.4
    資料來源：
    - 台股個股：鉅亨 ws.api.cnyes.com（CORS *，每批最多 200 檔）
    - 美股期貨（ES/NQ/YM）/加權/日經/KOSPI/上證/深證/恒生：瀏覽器直連
@@ -15,7 +15,7 @@
    - 主檔/歷史：data/master.json、data/history.json
    原則：失敗保留上一筆真實資料並標示，絕不產生模擬數字。 */
 
-var VERSION = 'v2026.12.28.3';
+var VERSION = 'v2026.12.28.4';
 var WATCHLIST_KEY = 'tw-market-dashboard-watchlist-v1';
 var DEFAULT_WATCHLIST = ['1569', '8033', '4991', '2455', '3081', '6442', '4979', '6426', '3324', '3017'];
 var CNYES_CHUNK = 200;
@@ -1859,7 +1859,8 @@ function renderModalInner() {
     '</div>' +
     '<p class="modal-source">報價來源：鉅亨網即時報價' +
     (q && q.time ? '，資料時間 ' + fmtTaipeiDateTime(q.time) + '（台北）' : '，尚無資料時間') +
-    '。量比＝今日量 ÷ 過去 20 日均量，盤中未校正交易時間。5／20 日漲跌以歷史收盤為基準（不含今日）。</p>';
+    '。量比＝今日量 ÷ 過去 20 日均量，盤中未校正交易時間。5／20 日漲跌以歷史收盤為基準（不含今日）。</p>' +
+    (window.aiExplainHtml ? window.aiExplainHtml(code) : '');
   drawDetailChart(code);
   $('modalWatchBtn').addEventListener('click', function () {
     if (inWatchlist(code)) removeFromWatchlist(code);

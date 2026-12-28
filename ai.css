@@ -1,0 +1,212 @@
+/* AI 投資功能（ai.js / ai-section.html 專用）
+   只定義 ai- 前綴新 class，沿用 style.css 的 CSS 變數與 panel/btn/tag 等既有 class。
+   紅漲綠跌：--up 紅、--down 綠（與全站一致）。 */
+
+/* hidden 必須贏過 ai- 的 display 設定（分頁切換、提醒橫幅靠它） */
+.ai-panel [hidden]{display:none!important}
+
+.ai-panel{margin:12px 14px 0;min-width:0}
+.ai-subhead{font-size:13px;color:var(--muted);margin:16px 0 6px;font-weight:600}
+.ai-note-line{color:var(--faint);font-size:11.5px;margin:8px 0 0;line-height:1.55}
+.ai-warn-line{color:#f5d67a;font-size:12.5px;margin:8px 0 0;line-height:1.55}
+.ai-error-line{color:#ffb3b3;font-size:12.5px;margin:8px 0 0;line-height:1.55}
+
+/* ---- 分頁籤 ---- */
+.ai-tabs{
+  display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;
+  border-bottom:1px solid var(--border);padding-bottom:0;margin-bottom:12px;
+  scrollbar-width:thin;
+}
+.ai-tab-btn{
+  background:none;border:1px solid transparent;border-bottom:none;
+  color:var(--muted);padding:7px 13px;font-size:13.5px;white-space:nowrap;
+  border-radius:6px 6px 0 0;flex:none;
+}
+.ai-tab-btn:hover{color:var(--text)}
+.ai-tab-btn.is-active{
+  color:var(--accent);background:var(--panel-2);
+  border-color:var(--border);box-shadow:inset 0 -2px 0 var(--panel-2);
+  font-weight:600;
+}
+.ai-tab-panel{min-width:0}
+
+/* ---- 到價提醒橫幅 ---- */
+.ai-alert-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  background:var(--amber-bg);border:1px solid var(--amber);color:#f5d67a;
+  border-radius:var(--radius);padding:9px 12px;font-size:13.5px;margin-bottom:12px;
+}
+.ai-alert-banner-text{font-weight:600}
+
+/* ---- 通用列 / 卡片 ---- */
+.ai-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.ai-card{
+  background:var(--panel-2);border:1px solid var(--border-soft);
+  border-radius:6px;padding:10px 12px;min-width:0;
+}
+.ai-card-title{font-size:13px;color:var(--muted);font-weight:600;margin:0 0 8px}
+.ai-kv{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px}
+.ai-kv-label{color:var(--muted);min-width:0}
+.ai-kv-value{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.ai-list{margin:0;padding:0;list-style:none}
+.ai-list li{padding:4px 0;border-bottom:1px solid var(--border-soft);font-size:13px;line-height:1.5}
+.ai-list li:last-child{border-bottom:none}
+.ai-link{color:var(--accent);text-decoration:none}
+.ai-link:hover{text-decoration:underline}
+.ai-code{font-variant-numeric:tabular-nums;color:var(--muted)}
+.ai-name{font-weight:600}
+.ai-up{color:var(--up)}
+.ai-down{color:var(--down)}
+.ai-flat{color:var(--flat)}
+.ai-strong{font-weight:700}
+.ai-small{font-size:12px;color:var(--muted)}
+.ai-badge{
+  display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;line-height:1.6;
+  border:1px solid var(--border);color:var(--muted);white-space:nowrap;
+  font-variant-numeric:tabular-nums;vertical-align:middle;
+}
+.ai-badge-low{border-color:rgba(76,194,255,.5);color:var(--ok);background:var(--ok-bg)}
+.ai-badge-mid{border-color:rgba(240,185,11,.6);color:var(--amber);background:var(--amber-bg)}
+.ai-badge-high{border-color:var(--danger);color:#ff8a8a;background:var(--danger-bg);font-weight:600}
+.ai-badge-soon{border-color:rgba(240,185,11,.6);color:var(--amber);background:var(--amber-bg);font-weight:600}
+
+/* ---- 表格 ---- */
+.ai-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ai-table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.ai-table th{
+  color:var(--faint);font-weight:500;text-align:right;padding:5px 8px;
+  border-bottom:1px solid var(--border);white-space:nowrap;font-size:12px;
+}
+.ai-table td{padding:6px 8px;border-bottom:1px solid var(--border-soft);text-align:right;white-space:nowrap}
+.ai-table th:first-child,.ai-table td:first-child{text-align:left}
+.ai-table tr.ai-row-clickable{cursor:pointer}
+.ai-table tr.ai-row-clickable:hover td{background:rgba(76,194,255,.05)}
+.ai-corr-hot{background:var(--amber-bg);color:#f5d67a;font-weight:700}
+
+/* ---- 簡報 ---- */
+.ai-briefing-notes{margin:0;padding-left:18px;font-size:13.5px;line-height:1.65}
+.ai-briefing-notes li{padding:2px 0}
+.ai-news-meta{color:var(--faint);font-size:11.5px;margin-left:6px;white-space:nowrap}
+
+/* ---- 異常股解釋 ---- */
+.ai-abnormal-row{
+  display:grid;grid-template-columns:minmax(0,1fr) 76px 76px 84px 18px;gap:8px;align-items:center;
+  width:100%;text-align:left;background:none;border:none;color:var(--text);
+  border-bottom:1px solid var(--border-soft);padding:7px 6px;font-size:13.5px;
+  border-radius:4px;min-height:42px;
+}
+.ai-abnormal-row:hover{background:rgba(76,194,255,.05)}
+.ai-abnormal-id{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ai-abnormal-caret{color:var(--faint);text-align:center}
+.ai-explain{
+  background:var(--panel-2);border:1px solid var(--border-soft);border-radius:6px;
+  padding:10px 12px;margin:4px 0 10px;font-size:13px;line-height:1.6;
+}
+.ai-explain-title{font-size:12.5px;color:var(--muted);font-weight:600;margin:10px 0 4px}
+.ai-explain-title:first-child{margin-top:0}
+.ai-explain p{margin:2px 0}
+
+/* ---- 健康檢查 ---- */
+.ai-health-row{
+  border:1px solid var(--border-soft);background:var(--panel-2);
+  border-radius:6px;padding:10px 12px;margin-bottom:8px;
+}
+.ai-health-top{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.ai-health-score{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;margin-left:auto}
+.ai-health-parts{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:6px 14px;
+  margin-top:8px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;
+}
+.ai-health-valuation{margin-top:8px;font-size:13px;line-height:1.6}
+.ai-score-bar{height:5px;background:var(--border-soft);border-radius:3px;overflow:hidden;margin-top:8px}
+.ai-score-fill{height:100%;border-radius:3px}
+.ai-score-fill-low{background:var(--ok)}
+.ai-score-fill-mid{background:var(--amber)}
+.ai-score-fill-high{background:var(--danger)}
+
+/* ---- 事件 ---- */
+.ai-event-row{
+  display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;
+  padding:7px 6px;border-bottom:1px solid var(--border-soft);font-size:13.5px;border-radius:4px;
+}
+.ai-event-soon{background:var(--amber-bg)}
+.ai-event-date{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.ai-event-title{flex:1;min-width:160px}
+
+/* ---- 族群輪動橫條 ---- */
+.ai-rotation-row{
+  display:grid;grid-template-columns:150px minmax(0,1fr) 64px 76px 92px;gap:10px;
+  align-items:center;padding:5px 6px;border-bottom:1px solid var(--border-soft);
+  font-size:13px;font-variant-numeric:tabular-nums;
+}
+.ai-rotation-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-bar-track{height:12px;background:var(--border-soft);border-radius:3px;overflow:hidden;min-width:0}
+.ai-bar-fill{height:100%;border-radius:3px;min-width:2px}
+.ai-bar-up{background:rgba(246,70,93,.75)}
+.ai-bar-down{background:rgba(46,189,133,.75)}
+.ai-bar-flat{background:rgba(154,163,178,.6)}
+
+/* ---- 表單（提醒 / 問股 / 持股） ---- */
+.ai-form{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:8px}
+.ai-field{display:flex;flex-direction:column;gap:4px}
+.ai-field-grow{flex:1;min-width:220px}
+.ai-field-label{font-size:12px;color:var(--muted)}
+.ai-input,.ai-select{
+  background:var(--bg);border:1px solid var(--border);border-radius:6px;
+  color:var(--text);padding:8px 10px;font-size:13.5px;outline:none;min-height:38px;
+}
+.ai-input:focus,.ai-select:focus{border-color:var(--accent)}
+.ai-form-msg{font-size:12.5px;color:var(--amber);min-height:18px;margin:2px 0 8px}
+.ai-item-row{
+  display:flex;gap:10px;align-items:center;flex-wrap:wrap;
+  padding:7px 6px;border-bottom:1px solid var(--border-soft);font-size:13.5px;
+  font-variant-numeric:tabular-nums;
+}
+.ai-item-main{flex:1;min-width:180px}
+.ai-delete-btn{
+  background:none;border:1px solid var(--border);border-radius:6px;color:var(--muted);
+  padding:3px 10px;font-size:12px;
+}
+.ai-delete-btn:hover{border-color:var(--danger);color:#ff8a8a}
+
+/* ---- 問股 ---- */
+.ai-ask-section{
+  border:1px solid var(--border-soft);background:var(--panel-2);
+  border-radius:6px;padding:10px 12px;margin-bottom:8px;font-size:13.5px;line-height:1.65;
+}
+.ai-ask-section p{margin:2px 0}
+.ai-ask-focus{border-color:var(--accent);background:var(--ok-bg)}
+.ai-ask-head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ai-ask-price{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* ---- 持股 ---- */
+.ai-pf-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px}
+.ai-pf-stat{
+  background:var(--panel-2);border:1px solid var(--border-soft);
+  border-radius:6px;padding:9px 12px;min-width:0;
+}
+.ai-pf-stat-label{font-size:12px;color:var(--muted)}
+.ai-pf-stat-value{font-size:17px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;white-space:nowrap}
+
+/* ---- 手機單欄 ---- */
+@media (max-width:720px){
+  .ai-panel{margin:10px 10px 0;padding:10px}
+  .ai-grid{grid-template-columns:minmax(0,1fr)}
+  .ai-tab-btn{padding:7px 10px;font-size:13px}
+  .ai-form{flex-direction:column;align-items:stretch}
+  .ai-field,.ai-field-grow{min-width:0;width:100%}
+  .ai-input,.ai-select{width:100%}
+  .ai-abnormal-row{grid-template-columns:minmax(0,1fr) 64px 64px 18px;gap:6px}
+  .ai-abnormal-volratio{display:none}
+  .ai-rotation-row{grid-template-columns:96px minmax(0,1fr) 56px 68px;gap:7px;font-size:12.5px}
+  .ai-rotation-amount{display:none}
+  .ai-health-score{font-size:18px}
+  .ai-health-parts{grid-template-columns:minmax(0,1fr)}
+  .ai-pf-summary{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ai-ask-price{font-size:20px}
+  .ai-event-title{min-width:0;flex-basis:100%}
+}
+@media (max-width:380px){
+  .ai-pf-summary{grid-template-columns:minmax(0,1fr)}
+  .ai-rotation-row{grid-template-columns:82px minmax(0,1fr) 52px 62px}
+}

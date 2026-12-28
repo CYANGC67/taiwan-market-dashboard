@@ -1,6 +1,6 @@
 # 外部看盤網站（GitHub Pages 靜態站）
 
-目前版本：v2026.12.28.3
+目前版本：v2026.12.28.4
 
 台股即時看盤＋全球指數，部署在 GitHub Pages。前端是純靜態
 `index.html` / `app.js` / `style.css`，資料由 `scripts/` 兩支 Python
@@ -85,3 +85,14 @@ python3 scripts/fetch_global.py   # 全球指數快照（數秒）
 
 `build_seed.py` 抓不到足夠的 31 個完整交易日會報錯退出且不動既有
 檔案（先寫暫存檔、成功才原子取代）。
+
+## AI 投資功能（v2026.12.28.4）
+
+`ai.js` / `ai.css` 為 AI 投資區塊（簡報、異常解釋、自選健康檢查、法人籌碼雷達、
+事件日曆、族群資金輪動、到價提醒、AI 問股、訊號回測、持股組合分析）。
+資料由 `scripts/build_ai_data.py` 在 Actions 產生 `data/ai.json`
+（三大法人：證交所 T86／櫃買中心；新聞：鉅亨；美股收盤：Yahoo Finance；
+事件：靜態已知行程＋月營收法規期限）。簡報與問股為規則式摘要／查詢，
+不是即時 LLM 生成，頁面有明標。到價提醒只在頁面開著時通知。
+新 localStorage key：`tw-market-dashboard-alerts-v1`（提醒）、
+`tw-market-dashboard-portfolio-v1`（持股）；自選 key 不變。
