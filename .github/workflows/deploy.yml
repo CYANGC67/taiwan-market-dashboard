@@ -1,0 +1,114 @@
+name: Deploy market dashboard
+
+# Triggers:
+#   - push to main / manual dispatch
+#   - every 5 minutes Mon-Fri during UTC 00-08 and 13-21
+#     (= Taipei 08:00-16:55 and 21:00-05:55, covering TW + US sessions)
+#   - daily 07:10 UTC (= 15:10 Taipei, after TW close) rebuilds the
+#     master/history seed before deploying.
+# Note: GitHub schedule runs can be delayed several minutes under load;
+# the 5-minute cadence is a target, not a guarantee.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 0-8,13-21 * * 1-5"
+    - cron: "10 7 * * *"
+
+permissions:
+  contents: write
+
+# Serialize deploys so a seed rebuild and a 5-minute refresh never race
+# on the gh-pages force-push.
+concurrency:
+  group: deploy-pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # Daily seed rebuild (master + 31-day history). Also on manual
+      # dispatch so a human can force a refresh. Regular 5-minute runs
+      # reuse the committed data/ files.
+      - name: Rebuild seed (master + history)
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          github.event.schedule == '10 7 * * *'
+        run: python3 scripts/build_seed.py
+
+      # Commit refreshed seed back to main; otherwise the next 5-minute
+      # run would check out the old committed data/ and redeploy it over
+      # the fresh seed. Pushes made with GITHUB_TOKEN do not trigger
+      # another workflow run, so this cannot loop.
+      - name: Commit refreshed seed back to main
+        if: >-
+          (github.event_name == 'workflow_dispatch' ||
+           github.event.schedule == '10 7 * * *') &&
+          github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- data/master.json data/history.json; then
+            echo "Seed unchanged; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/master.json data/history.json
+          git commit -m "chore(data): refresh master/history seed [skip ci]"
+          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+
+      # Restore the previous deploy's global.json so TAIEX/OTC snapshot
+      # intraday points keep accumulating across 5-minute runs (the file
+      # only lives on gh-pages, not in main). First deploy: no gh-pages
+      # yet, keep the committed seed.
+      - name: Restore previous global snapshot for intraday accumulation
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git fetch --depth=1 "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages 2>/dev/null; then
+            if git show FETCH_HEAD:data/global.json > /tmp/global-prev.json 2>/dev/null && [ -s /tmp/global-prev.json ]; then
+              cp /tmp/global-prev.json data/global.json
+              echo "Restored previous global.json from gh-pages."
+            else
+              echo "No previous global.json on gh-pages; keeping committed seed."
+            fi
+          else
+            echo "No gh-pages branch yet; keeping committed seed."
+          fi
+
+      - name: Fetch global indices snapshot
+        run: python3 scripts/fetch_global.py
+
+      - name: Assemble dist
+        run: |
+          mkdir -p dist
+          cp index.html app.js style.css dist/
+          cp -r data dist/
+          touch dist/.nojekyll
+          ls -la dist dist/data
+
+      - name: Force-push orphan gh-pages branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd dist
+          git init -q
+          git checkout -q --orphan gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "deploy $(date -u +%Y-%m-%dT%H:%M:%SZ) (${GITHUB_SHA::7})"
+          git push --force \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:gh-pages
