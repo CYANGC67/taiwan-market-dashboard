@@ -14,7 +14,7 @@
 <header class="topbar">
   <div class="brand">
     <h1>台股看盤終端</h1>
-    <span class="version" id="versionTag">v2026.12.28.9</span>
+    <span class="version" id="versionTag">v2026.12.28.10</span>
   </div>
   <div class="topbar-meta">
     <span class="clock-wrap">台北 <strong id="taipeiClock">--:--:--</strong></span>
@@ -59,13 +59,14 @@
              placeholder="輸入代碼或名稱加入自選（例：2330、台積電）">
       <div id="searchDropdown" class="search-dropdown" hidden role="listbox" aria-label="搜尋結果"></div>
     </div>
+    <div class="watch-group-bar" id="watchGroupBar" aria-label="自選群組"></div>
     <div class="watch-head-row" aria-hidden="true">
       <span>代碼／名稱</span><span class="num">最新價</span><span class="num">漲跌幅</span><span class="num">量（張）</span><span></span>
     </div>
     <div id="watchList" class="watch-list">
       <div class="empty-state">自選載入中…</div>
     </div>
-    <p class="source-line">來源：鉅亨網即時報價，每 8 秒更新。點任一列看個股詳情。清單保存在此瀏覽器。</p>
+    <p class="source-line">來源：鉅亨網即時報價，每 8 秒更新。點任一列看個股詳情；可建群組分組、拖曳 ⠿ 排序。清單與群組保存在此瀏覽器。</p>
   </section>
 
   <!-- 中：產業 + 熱門 -->
@@ -258,8 +259,18 @@
   <p class="source-line">深度報告摘要／主題熱度／法說入口／估值河流／技術指標／籌碼進階／選股器／策略回測／美股連動／宏觀儀表板。資料來源與時間標示於各分頁；規則式計算，非即時 AI 生成，不提供投資建議。</p>
 </section>
 
+<section class="panel feat3-panel" aria-label="進階功能第三批">
+  <div class="panel-head"><h2>進階功能</h2>
+  <span class="panel-note">權證專區／籌碼／期貨選擇權／美股盤前盤後／一年回測</span></div>
+  <div id="featWarrantRoot"><div class="empty-state">權證專區載入中…</div></div>
+  <div id="featChipsRoot"><div class="empty-state">籌碼與期貨選擇權載入中…</div></div>
+  <div id="featUsRoot"><div class="empty-state">美股盤前／盤後載入中…</div></div>
+  <div id="featBacktestRoot"><div class="empty-state">一年回測載入中…</div></div>
+  <p class="source-line">資料來源與時間標示於各區；盤後資料明標日期，不假裝即時。不提供投資建議。</p>
+</section>
+
 <footer class="footer">
-  <span>台股看盤終端 <strong>v2026.12.28.9</strong></span>
+  <span>台股看盤終端 <strong>v2026.12.28.10</strong></span>
   <span class="muted">資料來源：鉅亨網（台股個股、台指期）、東方財富（美股期貨／加權／亞股指數）、CNBC（直連失敗備援）、站內快照（櫃買／費半）。報價可能延遲，交易前請以券商為準。本站不提供投資建議。</span>
   <span class="muted" id="footerStatus"></span>
 </footer>

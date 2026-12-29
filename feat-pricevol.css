@@ -1,0 +1,91 @@
+/* feat-pricevol.css — 分價量表（估計）＋主力買賣超估計
+   只定義 fp- 前綴 class；沿用 style.css CSS 變數，缺變數時用深色終端預設值。
+   紅漲綠跌：--up 紅、--down 綠（與全站一致）。手機 390/360 不溢出：
+   列以 grid 收縮、卡片 auto-fit minmax、文字可斷行、profile 內部捲動。 */
+
+.fp-root{min-width:0;color:var(--text,#e6e9ee);font-size:13px;line-height:1.5}
+.fp-root [hidden]{display:none!important}
+.fp-root *{box-sizing:border-box}
+.fp-up{color:var(--up,#f6465d)}
+.fp-down{color:var(--down,#2ebd85)}
+.fp-flat{color:var(--flat,#9aa3b2)}
+.fp-note{color:var(--faint,#5d6675);font-size:11.5px;line-height:1.55;margin:8px 0 0;overflow-wrap:anywhere}
+.fp-meta{color:var(--muted,#8b94a3);font-size:11.5px;margin:0 0 8px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.fp-error{
+  background:var(--danger-bg,rgba(255,82,82,.16));border:1px solid var(--danger,#ff5252);
+  color:#ffb3b3;border-radius:8px;padding:12px;font-size:13px;overflow-wrap:anywhere;
+}
+.fp-btn{
+  background:var(--panel-2,#161c26);color:var(--text,#e6e9ee);
+  border:1px solid var(--border,#232a35);border-radius:6px;
+  padding:5px 12px;font-size:12.5px;cursor:pointer;font:inherit;white-space:nowrap;
+}
+.fp-btn:hover{border-color:var(--accent,#4cc2ff);color:var(--accent,#4cc2ff)}
+.fp-loading{color:var(--muted,#8b94a3);padding:18px 4px;text-align:center}
+.fp-empty{color:var(--muted,#8b94a3);padding:14px 4px;text-align:center;line-height:1.6;overflow-wrap:anywhere}
+
+.fp-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.fp-head h3{margin:0;font-size:14.5px;font-weight:600}
+.fp-code{color:var(--muted,#8b94a3);font-size:12px;font-weight:400;margin-left:8px;font-variant-numeric:tabular-nums}
+.fp-est-badge{
+  color:#f5d67a;border:1px solid var(--amber,#f0b90b);border-radius:999px;
+  padding:0 8px;font-size:11px;font-weight:600;margin-left:8px;vertical-align:2px;white-space:nowrap;
+}
+
+/* 摘要卡 */
+.fp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 10px}
+.fp-card{
+  background:var(--panel-2,#161c26);border:1px solid var(--border-soft,#1b212c);
+  border-radius:8px;padding:9px 11px;min-width:0;
+}
+.fp-card-label{color:var(--muted,#8b94a3);font-size:12px;margin:0 0 2px}
+.fp-card-value{font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;margin:0;overflow-wrap:anywhere}
+.fp-card-sub{color:var(--muted,#8b94a3);font-size:11.5px;font-variant-numeric:tabular-nums;margin:2px 0 0;overflow-wrap:anywhere}
+
+/* 分價量橫條：價 | 條 | 量% */
+.fp-profile{
+  max-height:460px;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  border:1px solid var(--border-soft,#1b212c);border-radius:8px;padding:6px 8px;min-width:0;
+}
+.fp-row{
+  display:grid;grid-template-columns:92px minmax(0,1fr) 92px;align-items:center;gap:8px;
+  padding:2px 4px;border-radius:4px;font-size:12px;font-variant-numeric:tabular-nums;
+}
+.fp-row-va{background:rgba(76,194,255,.07)}
+.fp-row-poc{background:rgba(240,185,11,.13)}
+.fp-price{white-space:nowrap;font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.fp-tag{
+  display:inline-block;border-radius:999px;padding:0 5px;font-size:10px;font-weight:600;
+  margin-left:4px;vertical-align:1px;border:1px solid var(--border,#232a35);color:var(--muted,#8b94a3);
+}
+.fp-tag-poc{color:#ffd94d;border-color:var(--amber,#f0b90b)}
+.fp-tag-last{color:var(--accent,#4cc2ff);border-color:var(--accent,#4cc2ff)}
+.fp-bar-wrap{display:block;min-width:0;height:13px}
+.fp-bar{display:block;height:13px;border-radius:2px;background:var(--flat,#9aa3b2);min-width:0}
+.fp-bar-up{background:var(--up,#f6465d);opacity:.82}
+.fp-bar-down{background:var(--down,#2ebd85);opacity:.82}
+.fp-bar-poc{background:var(--amber,#f0b90b);opacity:1}
+.fp-vol{text-align:right;white-space:nowrap;color:var(--text,#e6e9ee)}
+.fp-vol-pct{color:var(--muted,#8b94a3);margin-left:5px}
+
+/* 主力買賣超估計 */
+.fp-flow{margin-top:16px;min-width:0}
+.fp-flow .fp-meta{margin:0}
+.fp-flow-bar{display:flex;height:14px;border-radius:4px;overflow:hidden;margin:2px 0 4px;background:var(--panel-2,#161c26)}
+.fp-flow-buy{display:block;background:var(--up,#f6465d);min-width:0}
+.fp-flow-sell{display:block;background:var(--down,#2ebd85);min-width:0}
+.fp-flow-legend{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+.fp-method{
+  background:var(--amber-bg,rgba(240,185,11,.10));border:1px solid var(--amber,#f0b90b);
+  border-radius:8px;padding:9px 11px;margin:10px 0 0;font-size:12px;line-height:1.6;
+  color:#f0d48a;overflow-wrap:anywhere;
+}
+.fp-method strong{color:#ffd94d}
+.fp-method p{margin:4px 0 0}
+
+@media (max-width:420px){
+  .fp-cards{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+  .fp-card-value{font-size:16px}
+  .fp-row{grid-template-columns:78px minmax(0,1fr) 84px;gap:6px;font-size:11.5px}
+  .fp-profile{max-height:400px}
+}

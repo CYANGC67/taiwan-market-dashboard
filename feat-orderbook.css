@@ -1,0 +1,87 @@
+/* feat-orderbook.js 樣式（class 全 fo- 前綴，自包含）
+   深色終端風；沿用 style.css CSS 變數，缺變數時用預設值（可獨立掛載）。
+   紅漲綠跌：--up 紅、--down 綠；委買 bar 紅、委賣 bar 綠。
+   手機 390/360 不溢出：grid 欄位用 minmax(0,…) 收縮，容器 min-width:0。 */
+
+.fo-root{
+  min-width:0;max-width:100%;box-sizing:border-box;
+  color:var(--text,#e6e9ee);font-size:13.5px;
+  font-variant-numeric:tabular-nums;line-height:1.5;
+}
+.fo-root *{box-sizing:border-box}
+.fo-up{color:var(--up,#f6465d)}
+.fo-down{color:var(--down,#2ebd85)}
+.fo-flat{color:var(--flat,#9aa3b2)}
+.fo-note{color:var(--faint,#5d6675);font-size:11.5px;margin:8px 0 0;line-height:1.55;overflow-wrap:anywhere}
+.fo-unavail{color:var(--muted,#8b94a3);font-size:12.5px;margin:8px 0;line-height:1.6;overflow-wrap:anywhere}
+
+/* ---- 標頭 ---- */
+.fo-header{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.fo-title{font-weight:700;font-size:14px;min-width:0;overflow-wrap:anywhere}
+.fo-badge{
+  display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;line-height:1.6;
+  border:1px solid var(--border,#232a35);color:var(--muted,#8b94a3);
+  white-space:nowrap;font-weight:600;
+}
+
+/* ---- 五檔表 ---- */
+.fo-book{border:1px solid var(--border-soft,#1b212c);border-radius:8px;overflow:hidden}
+.fo-row{
+  display:grid;grid-template-columns:52px minmax(64px,1fr) minmax(56px,1fr) minmax(40px,1.2fr);
+  align-items:center;gap:8px;padding:4px 10px;min-width:0;
+}
+.fo-row:nth-child(even){background:rgba(255,255,255,.02)}
+.fo-head{color:var(--faint,#5d6675);font-size:12px;border-bottom:1px solid var(--border-soft,#1b212c)}
+.fo-lv{color:var(--muted,#8b94a3);white-space:nowrap}
+.fo-price{text-align:right;font-weight:600;white-space:nowrap}
+.fo-head .fo-price,.fo-head .fo-lots{font-weight:500}
+.fo-lots{text-align:right;white-space:nowrap}
+.fo-bar-wrap{display:block;min-width:0;height:10px}
+.fo-bar{display:block;height:100%;border-radius:2px;min-width:0}
+.fo-bar-bid{background:var(--up,#f6465d);opacity:.55}
+.fo-bar-ask{background:var(--down,#2ebd85);opacity:.55}
+.fo-mid{
+  display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;
+  padding:6px 10px;border-top:1px solid var(--border,#232a35);
+  border-bottom:1px solid var(--border,#232a35);
+  background:var(--panel-2,#161c26);color:var(--muted,#8b94a3);font-size:12.5px;
+}
+.fo-mid-price{font-size:16px;font-weight:700}
+.fo-mid-prev{color:var(--faint,#5d6675)}
+
+/* ---- 總委買賣 ---- */
+.fo-totals{
+  display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0;
+  font-size:13px;color:var(--muted,#8b94a3);
+}
+.fo-totals b{color:var(--text,#e6e9ee)}
+.fo-totals b.fo-up{color:var(--up,#f6465d)}
+.fo-totals b.fo-down{color:var(--down,#2ebd85)}
+
+/* ---- 五檔抓不到時的成交價脈絡 ---- */
+.fo-context{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13.5px;color:var(--muted,#8b94a3)}
+.fo-context b{font-size:16px}
+
+/* ---- 內外盤 ---- */
+.fo-io{margin:12px 0 0}
+.fo-io-title{font-weight:700;font-size:13.5px;margin:0 0 6px}
+.fo-io-bar{
+  display:flex;height:12px;border-radius:3px;overflow:hidden;
+  background:var(--panel-2,#161c26);max-width:100%;
+}
+.fo-io-outer{display:block;background:var(--up,#f6465d);opacity:.75;min-width:0}
+.fo-io-inner{display:block;background:var(--down,#2ebd85);opacity:.75;min-width:0}
+.fo-io-nums{
+  display:flex;flex-wrap:wrap;gap:4px 16px;margin:6px 0 0;
+  font-size:13px;color:var(--muted,#8b94a3);
+}
+.fo-io-nums b.fo-up{color:var(--up,#f6465d)}
+.fo-io-nums b.fo-down{color:var(--down,#2ebd85)}
+
+/* ---- 手機窄寬 ---- */
+@media (max-width:420px){
+  .fo-root{font-size:13px}
+  .fo-row{grid-template-columns:46px minmax(56px,1fr) minmax(48px,1fr) minmax(28px,1fr);gap:6px;padding:4px 8px}
+  .fo-mid{padding:6px 8px}
+  .fo-totals,.fo-io-nums{gap:4px 12px}
+}

@@ -1,0 +1,130 @@
+/* feat-chips.css — 籌碼/期貨/選擇權/公布提醒（任務 5/6/7/9）
+   只定義 fc- 前綴 class；沿用 style.css CSS 變數，缺變數時用深色終端預設值。
+   紅漲綠跌：--up 紅、--down 綠（與全站一致）。手機 390/360 不溢出：
+   表格一律包 .fc-scroll 橫向捲動，卡片 grid 以 minmax 收縮，文字可斷行。 */
+
+.fc-root{min-width:0;color:var(--text,#e6e9ee);font-size:13px;line-height:1.5}
+.fc-root [hidden]{display:none!important}
+.fc-root *{box-sizing:border-box}
+.fc-up{color:var(--up,#f6465d)}
+.fc-down{color:var(--down,#2ebd85)}
+.fc-flat{color:var(--flat,#9aa3b2)}
+.fc-muted{color:var(--muted,#8b94a3)}
+.fc-small{font-size:12px}
+.fc-note{color:var(--faint,#5d6675);font-size:11.5px;line-height:1.55;margin:8px 0 0;overflow-wrap:anywhere}
+.fc-warn{
+  background:var(--amber-bg,rgba(240,185,11,.13));border:1px solid var(--amber,#f0b90b);
+  color:#f5d67a;border-radius:8px;padding:8px 11px;font-size:12.5px;margin:0 0 10px;
+  overflow-wrap:anywhere;
+}
+.fc-warn strong{color:#ffd94d}
+.fc-error{
+  background:var(--danger-bg,rgba(255,82,82,.16));border:1px solid var(--danger,#ff5252);
+  color:#ffb3b3;border-radius:8px;padding:12px;font-size:13px;overflow-wrap:anywhere;
+}
+.fc-btn{
+  background:var(--panel-2,#161c26);color:var(--text,#e6e9ee);
+  border:1px solid var(--border,#232a35);border-radius:6px;
+  padding:5px 12px;font-size:12.5px;cursor:pointer;font:inherit;
+}
+.fc-btn:hover{border-color:var(--accent,#4cc2ff);color:var(--accent,#4cc2ff)}
+.fc-loading{color:var(--muted,#8b94a3);padding:18px 4px;text-align:center}
+.fc-empty{color:var(--muted,#8b94a3);padding:14px 4px;text-align:center;line-height:1.6}
+
+/* 分頁籤 */
+.fc-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.fc-tab{
+  background:var(--panel-2,#161c26);color:var(--muted,#8b94a3);
+  border:1px solid var(--border,#232a35);border-radius:999px;
+  padding:5px 13px;font-size:12.5px;cursor:pointer;font:inherit;white-space:nowrap;
+}
+.fc-tab:hover{color:var(--text,#e6e9ee)}
+.fc-tab.fc-active{
+  background:var(--ok-bg,rgba(76,194,255,.12));
+  border-color:var(--accent,#4cc2ff);color:var(--accent,#4cc2ff);font-weight:600;
+}
+.fc-panel{min-width:0}
+.fc-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 8px}
+.fc-head h3{margin:0;font-size:14.5px;font-weight:600}
+.fc-head .fc-date{color:var(--muted,#8b94a3);font-size:12px;font-variant-numeric:tabular-nums}
+
+/* 卡片 */
+.fc-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 10px}
+.fc-card{
+  background:var(--panel-2,#161c26);border:1px solid var(--border-soft,#1b212c);
+  border-radius:8px;padding:9px 11px;min-width:0;
+}
+.fc-card .fc-card-label{color:var(--muted,#8b94a3);font-size:12px;margin:0 0 2px}
+.fc-card .fc-card-value{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
+.fc-card .fc-card-sub{color:var(--muted,#8b94a3);font-size:11.5px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+
+/* 表格 */
+.fc-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.fc-table{border-collapse:collapse;width:100%;min-width:520px;font-variant-numeric:tabular-nums}
+.fc-table th,.fc-table td{
+  padding:5px 8px;border-bottom:1px solid var(--border-soft,#1b212c);
+  text-align:right;white-space:nowrap;font-size:12.5px;
+}
+.fc-table th{color:var(--muted,#8b94a3);font-weight:600;font-size:11.5px}
+.fc-table th:first-child,.fc-table td:first-child{text-align:left}
+.fc-table .fc-code{color:var(--muted,#8b94a3);font-size:11.5px}
+.fc-table .fc-name{font-weight:600}
+
+/* 法人 5 日迷你柱 */
+.fc-mini{display:inline-flex;align-items:flex-end;gap:2px;height:22px;vertical-align:middle}
+.fc-mini i{display:block;width:7px;border-radius:1px 1px 0 0;background:var(--flat,#9aa3b2);min-height:1px}
+.fc-mini i.fc-pos{background:var(--up,#f6465d)}
+.fc-mini i.fc-neg{background:var(--down,#2ebd85);border-radius:0 0 1px 1px;align-self:flex-start;margin-top:auto}
+
+/* 圖表 */
+.fc-chart{width:100%;height:auto;display:block}
+.fc-chart-wrap{
+  background:var(--panel-2,#161c26);border:1px solid var(--border-soft,#1b212c);
+  border-radius:8px;padding:8px 6px 2px;margin:0 0 10px;min-width:0;
+}
+.fc-chart-title{color:var(--muted,#8b94a3);font-size:12px;margin:0 4px 4px;overflow-wrap:anywhere}
+
+/* 選擇權履約價未平倉橫條（左賣權綠、右買權紅、中履約價） */
+.fc-strikes{max-height:420px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.fc-strike-row{
+  display:grid;grid-template-columns:1fr 64px 1fr;align-items:center;gap:6px;
+  padding:1.5px 2px;font-size:11.5px;font-variant-numeric:tabular-nums;
+}
+.fc-strike-row.fc-maxpain{background:rgba(240,185,11,.12);border-radius:4px}
+.fc-strike-k{text-align:center;color:var(--text,#e6e9ee);font-weight:600;white-space:nowrap}
+.fc-strike-row.fc-maxpain .fc-strike-k{color:#ffd94d}
+.fc-bar-wrap{display:flex;align-items:center;gap:5px;min-width:0}
+.fc-bar-wrap.fc-left{justify-content:flex-end}
+.fc-bar{height:11px;border-radius:2px;min-width:0}
+.fc-bar.fc-put{background:var(--down,#2ebd85)}
+.fc-bar.fc-call{background:var(--up,#f6465d)}
+.fc-bar-num{color:var(--muted,#8b94a3);white-space:nowrap}
+.fc-strike-legend{display:flex;justify-content:space-between;gap:8px;font-size:11.5px;margin:0 2px 6px;flex-wrap:wrap}
+
+/* 公布提醒 */
+.fc-ann-list{display:grid;gap:6px}
+.fc-ann{
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;
+  background:var(--panel-2,#161c26);border:1px solid var(--border-soft,#1b212c);
+  border-radius:8px;padding:7px 11px;min-width:0;overflow-wrap:anywhere;
+}
+.fc-ann .fc-ann-type{
+  color:var(--accent,#4cc2ff);border:1px solid var(--accent,#4cc2ff);
+  border-radius:999px;padding:0 8px;font-size:11px;white-space:nowrap;
+}
+.fc-ann .fc-ann-main{font-weight:600}
+.fc-ann .fc-ann-sum{font-variant-numeric:tabular-nums}
+.fc-ann .fc-ann-date{color:var(--faint,#5d6675);font-size:11.5px;margin-left:auto;white-space:nowrap}
+.fc-ann .fc-ann-note{flex-basis:100%;color:var(--muted,#8b94a3);font-size:11.5px}
+
+/* errors 摺疊 */
+.fc-errors{margin:10px 0 0;font-size:11.5px;color:var(--muted,#8b94a3)}
+.fc-errors summary{cursor:pointer;color:#f5d67a}
+.fc-errors ul{margin:6px 0 0;padding-left:18px;line-height:1.6;overflow-wrap:anywhere}
+
+@media (max-width:420px){
+  .fc-cards{grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+  .fc-card .fc-card-value{font-size:17px}
+  .fc-strike-row{grid-template-columns:1fr 56px 1fr}
+  .fc-tab{padding:5px 10px}
+}

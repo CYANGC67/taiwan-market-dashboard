@@ -1,0 +1,86 @@
+/* feat-us.js（fu-）與 feat-backtest.js（fb-）共用樣式
+   深色終端風；沿用 style.css CSS 變數，缺變數時用預設值（可獨立掛載）。
+   紅漲綠跌：--up 紅、--down 綠（與全站一致）。手機 390/360 不溢出：
+   表格包在可橫向捲動容器內，容器本身 min-width:0、max-width:100%。 */
+
+.fu-root,.fb-root{min-width:0;max-width:100%;color:var(--text,#e6e9ee);font-size:13.5px}
+.fu-root [hidden],.fb-root [hidden]{display:none!important}
+.fu-note,.fb-note{color:var(--faint,#5d6675);font-size:11.5px;margin:10px 0 0;line-height:1.55}
+.fu-warn,.fb-warn{color:#f5d67a}
+.fu-empty,.fb-empty{color:var(--muted,#8b94a3);font-size:13px;padding:16px 4px;text-align:center;line-height:1.6}
+.fu-small,.fb-small{font-size:12px;color:var(--muted,#8b94a3)}
+.fu-up,.fb-up{color:var(--up,#f6465d)}
+.fu-down,.fb-down{color:var(--down,#2ebd85)}
+.fu-flat,.fb-flat{color:var(--flat,#9aa3b2)}
+.fu-strong,.fb-strong{font-weight:700}
+
+/* ---- 時段狀態列 ---- */
+.fu-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;line-height:1.5}
+.fu-badge{
+  display:inline-block;padding:1px 9px;border-radius:999px;font-size:12px;line-height:1.6;
+  border:1px solid var(--border,#232a35);color:var(--muted,#8b94a3);white-space:nowrap;font-weight:600;
+}
+.fu-badge-pre{border-color:rgba(240,185,11,.6);color:var(--amber,#f0b90b);background:var(--amber-bg,rgba(240,185,11,.13))}
+.fu-badge-reg{border-color:rgba(76,194,255,.55);color:var(--accent,#4cc2ff);background:var(--ok-bg,rgba(76,194,255,.12))}
+.fu-badge-post{border-color:rgba(179,136,255,.55);color:#b388ff;background:rgba(179,136,255,.12)}
+.fu-badge-closed{color:var(--faint,#5d6675)}
+.fu-clock{font-size:12px;color:var(--muted,#8b94a3);font-variant-numeric:tabular-nums}
+
+/* ---- 表單 / 按鈕 ---- */
+.fu-form,.fb-form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin:0 0 10px}
+.fu-field,.fb-field{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted,#8b94a3);min-width:0}
+.fu-input{
+  background:var(--bg,#0b0e13);border:1px solid var(--border,#232a35);border-radius:6px;
+  color:var(--text,#e6e9ee);padding:6px 9px;font-size:13.5px;outline:none;font:inherit;
+  min-width:0;width:150px;max-width:100%;text-transform:uppercase;
+}
+.fu-input:focus{border-color:var(--accent,#4cc2ff)}
+.fu-btn,.fb-btn{
+  background:var(--panel-2,#161c26);border:1px solid var(--border,#232a35);border-radius:6px;
+  color:var(--text,#e6e9ee);padding:6px 12px;font-size:13px;cursor:pointer;font:inherit;white-space:nowrap;
+}
+.fu-btn:hover,.fb-btn:hover{border-color:var(--accent,#4cc2ff);color:var(--accent,#4cc2ff)}
+.fu-btn:disabled,.fb-btn:disabled{opacity:.45;cursor:default}
+.fu-btn-small,.fb-btn-small{padding:3px 9px;font-size:12px}
+.fu-msg,.fb-msg{font-size:12.5px;color:var(--muted,#8b94a3);margin:0 0 8px;min-height:1em;line-height:1.5}
+
+/* ---- 表格 ---- */
+.fu-table-wrap,.fb-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;max-width:100%}
+.fu-table,.fb-table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.fu-table th,.fb-table th{
+  color:var(--faint,#5d6675);font-weight:500;text-align:right;padding:5px 8px;
+  border-bottom:1px solid var(--border,#232a35);white-space:nowrap;font-size:12px;
+}
+.fu-table td,.fb-table td{
+  padding:6px 8px;border-bottom:1px solid var(--border-soft,#1b212c);
+  text-align:right;white-space:nowrap;vertical-align:top;
+}
+.fu-table th:first-child,.fu-table td:first-child,
+.fb-table th:first-child,.fb-table td:first-child{text-align:left;white-space:normal;min-width:96px}
+.fu-sym{font-weight:700;letter-spacing:.02em}
+.fu-name{color:var(--muted,#8b94a3);font-size:12px;display:block;max-width:150px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fu-price{font-size:15px;font-weight:700}
+.fu-sub{display:block;font-size:12px;color:var(--muted,#8b94a3);margin-top:1px}
+.fu-time{font-size:12px;color:var(--muted,#8b94a3);line-height:1.5}
+
+/* ---- 回測（fb-） ---- */
+.fb-checks{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center}
+.fb-check{display:inline-flex;align-items:center;gap:5px;font-size:13px;cursor:pointer;white-space:nowrap}
+.fb-check input{accent-color:var(--accent,#4cc2ff);margin:0}
+.fb-progress{
+  height:8px;border:1px solid var(--border,#232a35);border-radius:999px;
+  background:var(--bg,#0b0e13);overflow:hidden;margin:8px 0 4px;max-width:100%;
+}
+.fb-progress-bar{height:100%;width:0;background:var(--accent,#4cc2ff);transition:width .2s ease}
+.fb-sig-name{font-weight:600}
+.fb-sig-def{display:block;font-size:12px;color:var(--muted,#8b94a3);margin-top:1px;line-height:1.45}
+
+@media (max-width:480px){
+  .fu-table,.fb-table{font-size:12.5px}
+  .fu-table th,.fb-table th,.fu-table td,.fb-table td{padding:5px 6px}
+  .fu-table th:first-child,.fu-table td:first-child,
+  .fb-table th:first-child,.fb-table td:first-child{min-width:82px}
+  .fu-name{max-width:96px}
+  .fu-input{width:118px}
+}
