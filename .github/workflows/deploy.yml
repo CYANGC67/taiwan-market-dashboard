@@ -87,6 +87,35 @@ jobs:
             echo "No gh-pages branch yet; keeping committed seed."
           fi
 
+      # 盤後籌碼/期貨/選擇權/公布提醒 + 一年歷史（每日一次，失敗不擋部署）
+      - name: Build extra chips data + 1y history
+        if: >-
+          github.event_name == 'workflow_dispatch' ||
+          github.event.schedule == '10 7 * * *'
+        run: |
+          python3 scripts/build_extra.py || echo "build_extra failed; keeping committed data/extra.json"
+          python3 scripts/build_history1y.py || echo "build_history1y failed; keeping committed data/history1y"
+          pip install -q requests || true
+          python3 scripts/build_warrants.py || echo "build_warrants failed; keeping committed data/warrants.json"
+
+      - name: Commit extra/history1y back to main
+        if: >-
+          (github.event_name == 'workflow_dispatch' ||
+           github.event.schedule == '10 7 * * *') &&
+          github.ref == 'refs/heads/main'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- data/extra.json data/history1y data/warrants.json; then
+            echo "Extra unchanged; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/extra.json data/history1y data/warrants.json
+          git commit -m "chore(data): refresh extra chips + 1y history [skip ci]"
+          git push "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main
+
       - name: Fetch global indices snapshot
         run: python3 scripts/fetch_global.py
 
