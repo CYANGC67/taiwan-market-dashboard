@@ -11,7 +11,7 @@
 <header class="topbar">
   <div class="brand">
     <h1>台股看盤終端</h1>
-    <span class="version" id="versionTag">v2026.12.28.5</span>
+    <span class="version" id="versionTag">v2026.12.28.6</span>
   </div>
   <div class="topbar-meta">
     <span class="clock-wrap">台北 <strong id="taipeiClock">--:--:--</strong></span>
@@ -29,6 +29,7 @@
 <section class="panel indices-panel" aria-label="全球指數">
   <div class="panel-head">
     <h2>全球指數</h2>
+    <span class="panel-note">點指數卡看 K 線（分K／小時K／日K／週K／月K）</span>
     <span class="panel-note" id="indicesNote">載入中…</span>
   </div>
   <div id="indicesGrid" class="indices-grid" aria-live="off">
@@ -246,8 +247,16 @@
 </section>
 
 
+
+<section class="panel ai2-panel" aria-label="AI 功能第二批">
+  <div class="panel-head"><h2>AI 功能第二批</h2>
+  <span class="panel-note" id="ai2Note"></span></div>
+  <div id="ai2Root"><div class="empty-state">AI 第二批載入中…</div></div>
+  <p class="source-line">深度報告摘要／主題熱度／法說入口／估值河流／技術指標／籌碼進階／選股器／策略回測／美股連動／宏觀儀表板。資料來源與時間標示於各分頁；規則式計算，非即時 AI 生成，不提供投資建議。</p>
+</section>
+
 <footer class="footer">
-  <span>台股看盤終端 <strong>v2026.12.28.5</strong></span>
+  <span>台股看盤終端 <strong>v2026.12.28.6</strong></span>
   <span class="muted">資料來源：鉅亨網（台股個股、台指期）、東方財富（美股期貨／加權／亞股指數）、CNBC（直連失敗備援）、站內快照（櫃買／費半）。報價可能延遲，交易前請以券商為準。本站不提供投資建議。</span>
   <span class="muted" id="footerStatus"></span>
 </footer>

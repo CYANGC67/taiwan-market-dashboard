@@ -1,6 +1,6 @@
 # 外部看盤網站（GitHub Pages 靜態站）
 
-目前版本：v2026.12.28.5
+目前版本：v2026.12.28.6
 
 台股即時看盤＋全球指數，部署在 GitHub Pages。前端是純靜態
 `index.html` / `app.js` / `style.css`，資料由 `scripts/` 兩支 Python
@@ -96,3 +96,8 @@ python3 scripts/fetch_global.py   # 全球指數快照（數秒）
 不是即時 LLM 生成，頁面有明標。到價提醒只在頁面開著時通知。
 新 localStorage key：`tw-market-dashboard-alerts-v1`（提醒）、
 `tw-market-dashboard-portfolio-v1`（持股）；自選 key 不變。
+
+## v2026.12.28.6 新增
+
+- 指數 K 線頁：12 張指數卡點入看分K（1/5/15/30/60分）、日K、週K、月K（東方財富 kline 直連；台指期鉅亨 1 分 K 本時段聚合；櫃買/費半無直連 K 線來源明標無資料）。
+- AI 功能第二批：深度報告摘要（僅有模型股票）、主題熱度、法說摘要入口、估值河流（前瞻本益比帶）、技術指標進階、籌碼進階（融資融券/借券/大戶持股，data/ai.json chips）、多條件選股器、策略回測進階、美股連動（CNBC 直連）、宏觀儀表板。模組 ai2.js/kline.js 已併入 app.js，樣式併入 style.css。

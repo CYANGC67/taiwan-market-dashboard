@@ -1,4 +1,4 @@
-/* 台股看盤終端 v2026.12.28.5 — 深色終端風格，純 CSS，無外部字型 */
+/* 台股看盤終端 v2026.12.28.6 — 深色終端風格，純 CSS，無外部字型 */
 :root{
   --bg:#0b0e13; --panel:#12161d; --panel-2:#161c26; --border:#232a35; --border-soft:#1b212c;
   --text:#e6e9ee; --muted:#8b94a3; --faint:#5d6675;
@@ -499,4 +499,210 @@ button.hot-row{cursor:pointer}
 @media (max-width:380px){
   .ai-pf-summary{grid-template-columns:minmax(0,1fr)}
   .ai-rotation-row{grid-template-columns:82px minmax(0,1fr) 52px 62px}
+}
+
+/* v2026.12.28.6 指數卡可點 */
+.index-card-clickable{cursor:pointer}
+.index-card-clickable:hover{border-color:var(--accent,#4da3ff)}
+.index-card-clickable:focus{outline:2px solid var(--accent,#4da3ff);outline-offset:1px}
+
+/* ===== kline.css 併入 ===== */
+/* 指數 K 線彈窗（kline.js 專用，自包含；顏色沿用 style.css 變數，缺變數時用深色終端預設值）
+   手機寬度：彈窗寬 = min(920px, 100vw - 16px)，內距 390/360 寬皆 10px，
+   週期列可橫向捲動、OHLC 讀數列可換行、canvas 寬 100%，設計上不溢出（CSS 推估，未實機截圖）。 */
+.kline-overlay{
+  position:fixed;inset:0;z-index:80;background:rgba(0,0,0,.66);
+  display:flex;align-items:flex-start;justify-content:center;
+  padding:18px 8px;overflow-y:auto;box-sizing:border-box;
+}
+.kline-overlay[hidden]{display:none!important}
+.kline-modal{
+  box-sizing:border-box;width:min(920px,calc(100vw - 16px));max-width:100%;
+  max-height:calc(100dvh - 36px);overflow-y:auto;
+  background:var(--panel,#12161d);color:var(--text,#e6e9ee);
+  border:1px solid var(--border,#232a35);border-radius:10px;
+  padding:14px 16px 12px;position:relative;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+.kline-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.kline-title{font-size:18px;font-weight:600;line-height:1.3;min-width:0;overflow-wrap:anywhere}
+.kline-quote{font-size:13px;color:var(--muted,#8b94a3);margin-top:2px;overflow-wrap:anywhere}
+.kline-quote .kline-up{color:var(--up,#f6465d)}
+.kline-quote .kline-down{color:var(--down,#2ebd85)}
+.kline-close{
+  flex:0 0 auto;background:var(--panel-2,#161c26);color:var(--text,#e6e9ee);
+  border:1px solid var(--border,#232a35);border-radius:6px;
+  padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:34px;
+}
+.kline-close:hover{border-color:var(--accent,#4cc2ff);color:var(--accent,#4cc2ff)}
+.kline-periods{
+  display:flex;gap:6px;margin:12px 0 8px;overflow-x:auto;padding-bottom:2px;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin;
+}
+.kline-period-btn{
+  flex:0 0 auto;background:var(--panel-2,#161c26);color:var(--muted,#8b94a3);
+  border:1px solid var(--border,#232a35);border-radius:6px;
+  padding:5px 12px;font:inherit;font-size:13px;cursor:pointer;min-height:34px;white-space:nowrap;
+}
+.kline-period-btn:hover{color:var(--text,#e6e9ee);border-color:var(--accent,#4cc2ff)}
+.kline-period-btn.is-active{
+  background:var(--ok-bg,rgba(76,194,255,.12));border-color:var(--accent,#4cc2ff);
+  color:var(--accent,#4cc2ff);font-weight:600;
+}
+.kline-readout{
+  display:flex;flex-wrap:wrap;gap:2px 12px;min-height:20px;
+  font-size:12.5px;color:var(--muted,#8b94a3);line-height:1.5;
+}
+.kline-readout b{color:var(--text,#e6e9ee);font-weight:600}
+.kline-readout .kline-up{color:var(--up,#f6465d)}
+.kline-readout .kline-down{color:var(--down,#2ebd85)}
+.kline-ma5{color:#f0b90b}.kline-ma10{color:#4cc2ff}.kline-ma20{color:#b388ff}
+.kline-chart-wrap{position:relative;margin-top:4px}
+.kline-canvas{display:block;width:100%;height:380px;touch-action:none;cursor:crosshair}
+.kline-state{
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
+  min-height:300px;text-align:center;color:var(--muted,#8b94a3);font-size:14px;padding:16px 8px;
+  box-sizing:border-box;
+}
+.kline-state[hidden]{display:none!important}
+.kline-retry{
+  background:var(--panel-2,#161c26);color:var(--text,#e6e9ee);
+  border:1px solid var(--border,#232a35);border-radius:6px;
+  padding:6px 16px;font:inherit;font-size:13px;cursor:pointer;min-height:36px;
+}
+.kline-retry:hover{border-color:var(--accent,#4cc2ff);color:var(--accent,#4cc2ff)}
+.kline-status{
+  margin-top:8px;font-size:11.5px;line-height:1.55;color:var(--faint,#5d6675);
+  overflow-wrap:anywhere;
+}
+@media (max-width:560px){
+  .kline-overlay{padding:8px 4px}
+  .kline-modal{width:calc(100vw - 8px);max-height:calc(100dvh - 16px);padding:12px 10px 10px}
+  .kline-title{font-size:16px}
+  .kline-canvas{height:320px}
+  .kline-state{min-height:260px}
+  .kline-period-btn{padding:5px 10px}
+  .kline-readout{font-size:12px;gap:2px 9px}
+}
+.kline-canvas[hidden]{display:none!important}
+
+/* ===== ai2.css 併入 ===== */
+/* AI 功能第二批（ai2.js 專用）
+   只定義 ai2- 前綴 class；沿用 style.css CSS 變數，缺變數時用深色終端預設值。
+   紅漲綠跌：--up 紅、--down 綠（與全站一致）。 */
+
+.ai2-panel{margin:12px 14px 0;min-width:0}
+.ai2-panel [hidden]{display:none!important}
+#ai2Root{min-width:0}
+#ai2Root .ai2-note{color:var(--faint,#5d6675);font-size:11.5px;margin:10px 0 0;line-height:1.55}
+.ai2-warn{color:#f5d67a}
+.ai2-link{color:var(--accent,#4cc2ff)}
+.ai2-empty{color:var(--muted,#8b94a3);font-size:13px;padding:16px 4px;text-align:center;line-height:1.6}
+.ai2-sub{font-size:13px;color:var(--muted,#8b94a3);margin:14px 0 6px;font-weight:600}
+.ai2-small{font-size:12px;color:var(--muted,#8b94a3)}
+.ai2-code{font-variant-numeric:tabular-nums;color:var(--muted,#8b94a3)}
+.ai2-name{font-weight:600}
+.ai2-strong{font-weight:700}
+.ai2-up{color:var(--up,#f6465d)}
+.ai2-down{color:var(--down,#2ebd85)}
+.ai2-flat{color:var(--flat,#9aa3b2)}
+.ai2-num{text-align:right;font-variant-numeric:tabular-nums}
+.ai2-clickable{cursor:pointer}
+.ai2-clickable:hover{background:rgba(76,194,255,.05)}
+.ai2-past{opacity:.55}
+.ai2-ul{margin:4px 0 8px;padding-left:18px;font-size:13px;line-height:1.6}
+.ai2-ul li{padding:1px 0}
+.ai2-actions{margin:8px 0 0;display:flex;gap:6px;flex-wrap:wrap}
+.ai2-badge{
+  display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;line-height:1.6;
+  border:1px solid var(--border,#232a35);color:var(--muted,#8b94a3);white-space:nowrap;
+  font-variant-numeric:tabular-nums;vertical-align:middle;
+}
+.ai2-badge-soon{border-color:rgba(240,185,11,.6);color:var(--amber,#f0b90b);background:var(--amber-bg,rgba(240,185,11,.13));font-weight:600}
+
+/* ---- 分頁籤（手機橫向捲動，不擠壓） ---- */
+.ai2-tabs{
+  display:flex;gap:4px;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;
+  border-bottom:1px solid var(--border,#232a35);margin-bottom:12px;scrollbar-width:thin;
+}
+.ai2-tab-btn{
+  background:none;border:1px solid transparent;border-bottom:none;
+  color:var(--muted,#8b94a3);padding:7px 12px;font-size:13.5px;white-space:nowrap;
+  border-radius:6px 6px 0 0;flex:none;cursor:pointer;font:inherit;
+}
+.ai2-tab-btn:hover{color:var(--text,#e6e9ee)}
+.ai2-tab-btn.is-active{
+  color:var(--accent,#4cc2ff);background:var(--panel-2,#161c26);
+  border-color:var(--border,#232a35);font-weight:600;
+}
+.ai2-tab-panel{min-width:0}
+
+/* ---- 表單 ---- */
+.ai2-form{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
+.ai2-field{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted,#8b94a3)}
+.ai2-input,.ai2-select{
+  background:var(--bg,#0b0e13);border:1px solid var(--border,#232a35);border-radius:6px;
+  color:var(--text,#e6e9ee);padding:6px 9px;font-size:13.5px;outline:none;font:inherit;
+  min-width:0;max-width:100%;
+}
+.ai2-input:focus,.ai2-select:focus{border-color:var(--accent,#4cc2ff)}
+.ai2-form-msg{font-size:12.5px;color:var(--muted,#8b94a3);margin:0 0 8px;min-height:1em}
+
+/* ---- 卡片 / KV / 表格 ---- */
+.ai2-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.ai2-card{
+  background:var(--panel-2,#161c26);border:1px solid var(--border-soft,#1b212c);
+  border-radius:6px;padding:10px 12px;min-width:0;
+}
+.ai2-card-title{font-size:13.5px;font-weight:600;margin:0 0 8px;line-height:1.5}
+.ai2-kv{display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:13px}
+.ai2-kv>span:first-child{color:var(--muted,#8b94a3);min-width:0}
+.ai2-kv>span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+.ai2-big{font-size:22px;font-weight:700;margin:2px 0 6px;font-variant-numeric:tabular-nums}
+.ai2-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ai2-table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.ai2-table th{
+  color:var(--faint,#5d6675);font-weight:500;text-align:right;padding:5px 8px;
+  border-bottom:1px solid var(--border,#232a35);white-space:nowrap;font-size:12px;
+}
+.ai2-table td{padding:6px 8px;border-bottom:1px solid var(--border-soft,#1b212c);text-align:right;white-space:nowrap}
+.ai2-table th:first-child,.ai2-table td:first-child{text-align:left;white-space:normal;min-width:110px}
+.ai2-chart{width:100%;height:220px;display:block;margin:8px 0}
+
+/* ---- 主題熱度 ---- */
+.ai2-theme{border:1px solid var(--border-soft,#1b212c);border-radius:6px;margin-bottom:8px;background:var(--panel-2,#161c26)}
+.ai2-theme-toggle{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;width:100%;text-align:left;
+  background:none;border:none;color:var(--text,#e6e9ee);padding:10px 12px;font:inherit;
+  font-size:13.5px;cursor:pointer;border-radius:6px;
+}
+.ai2-heat{font-weight:700;font-variant-numeric:tabular-nums;padding:1px 9px;border-radius:999px;border:1px solid var(--border,#232a35)}
+.ai2-heat-hot{color:#ff8a8a;border-color:var(--danger,#ff5252);background:var(--danger-bg,rgba(255,82,82,.16))}
+.ai2-heat-mid{color:var(--amber,#f0b90b);border-color:rgba(240,185,11,.6);background:var(--amber-bg,rgba(240,185,11,.13))}
+.ai2-heat-cool{color:var(--ok,#4cc2ff);border-color:rgba(76,194,255,.5);background:var(--ok-bg,rgba(76,194,255,.12))}
+.ai2-caret{margin-left:auto;color:var(--faint,#5d6675)}
+.ai2-theme .ai2-table-wrap{padding:0 12px 8px}
+.ai2-theme .ai2-note{padding:0 12px 10px;margin-top:0}
+
+/* ---- 事件 ---- */
+.ai2-event{border-bottom:1px solid var(--border-soft,#1b212c);padding:9px 2px}
+.ai2-event-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:13.5px}
+.ai2-event p{margin:4px 0 0}
+
+#ai2DetailBox{margin-bottom:12px}
+#ai2DetailBox .ai2-card{border-color:var(--accent,#4cc2ff)}
+
+/* ---- 手機（390 / 360 寬） ---- */
+@media (max-width:760px){
+  .ai2-panel{margin:10px 8px 0}
+  .ai2-grid{grid-template-columns:1fr}
+  .ai2-form{gap:6px}
+  .ai2-field{flex:1 1 42%}
+  .ai2-input,.ai2-select{width:100%}
+  .ai2-theme-toggle{gap:8px;padding:9px 10px;font-size:13px}
+  .ai2-table{font-size:12.5px}
+  .ai2-table th,.ai2-table td{padding:5px 6px}
+  .ai2-chart{height:190px}
+  .ai2-big{font-size:19px}
 }

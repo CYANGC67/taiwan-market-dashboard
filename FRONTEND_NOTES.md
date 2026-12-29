@@ -1,4 +1,4 @@
-# 外部看盤網站 — 前端說明（v2026.12.28.5）
+# 外部看盤網站 — 前端說明（v2026.12.28.6）
 
 純靜態三檔：`index.html`、`style.css`、`app.js`。無第三方字型/腳本，首屏只載本地 CSS/JS；
 新浪 script 為動態載入、不擋首屏。資料契約見任務說明（`data/master.json`、`data/history.json`、`data/global.json`，同目錄相對路徑）。
@@ -99,3 +99,8 @@
 - 未實測：本機無 headless 瀏覽器，桌機與 390/360 寬未截圖（版面以 CSS 斷點設計：指數格 6 欄、760 以下 2 欄，卡片固定高度）；
   瀏覽器內東財 fetch CORS 與新浪 script 實際載入未在本機瀏覽器驗證（依任務實測契約與 Node 實抓格式實作）；
   休市日 trends2/minLine 回最近交易日的日期標示以模擬測試驗證，未逢休市實抓。
+
+## v2026.12.28.6
+- 指數卡 data-index-key 點擊/Enter 開啟 K 線彈窗（kline 模組併入 app.js）。
+- AI 第二批面板 #ai2Root（ai2 模組併入 app.js，自動 init）；個股詳情彈窗追加 AI2.detailHtml。
+- window.state / window.openModal 對外暴露供模組唯讀使用；既有 localStorage keys 不變，美股清單新 key tw-market-dashboard-us-watchlist-v1。
