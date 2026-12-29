@@ -1,5 +1,5 @@
 'use strict';
-/* 台股看盤終端 v2026.12.28.7
+/* 台股看盤終端 v2026.12.28.8
    資料來源：
    - 台股個股：鉅亨 ws.api.cnyes.com（CORS *，每批最多 200 檔）
    - 美股期貨（ES/NQ/YM）/加權/日經/KOSPI/上證/深證/恒生：瀏覽器直連
@@ -19,7 +19,7 @@
    - 主檔/歷史：data/master.json、data/history.json
    原則：失敗保留上一筆真實資料並標示，絕不產生模擬數字。 */
 
-var VERSION = 'v2026.12.28.7';
+var VERSION = 'v2026.12.28.8';
 var WATCHLIST_KEY = 'tw-market-dashboard-watchlist-v1';
 var DEFAULT_WATCHLIST = ['1569', '8033', '4991', '2455', '3081', '6442', '4979', '6426', '3324', '3017'];
 var CNYES_CHUNK = 200;
@@ -3823,9 +3823,9 @@ var KLINE_PERIODS = [
   { id: '15m', label: '15分', klt: 15,  lmt: 320, intraday: true },
   { id: '30m', label: '30分', klt: 30,  lmt: 320, intraday: true },
   { id: '60m', label: '60分', klt: 60,  lmt: 320, intraday: true },
-  { id: '1d',  label: '日K',  klt: 101, lmt: 260, intraday: false },
-  { id: '1w',  label: '週K',  klt: 102, lmt: 260, intraday: false },
-  { id: '1M',  label: '月K',  klt: 103, lmt: 240, intraday: false }
+  { id: '1d',  label: '日K',  klt: 101, lmt: 400, intraday: false },
+  { id: '1w',  label: '週K',  klt: 102, lmt: 320, intraday: false },
+  { id: '1M',  label: '月K',  klt: 103, lmt: 320, intraday: false }
 ];
 
 /* 來源對應表（secid 經實抓查證，見交付回報矩陣；無來源者明標無資料） */
@@ -3953,6 +3953,61 @@ function computeMA(bars, n) {
     out[i] = i >= n - 1 ? sum / n : null;
   }
   return out;
+}
+
+/* 均線自選：MA5/10/20/60季/120半年/240年，選擇存 localStorage（新 key） */
+var KLINE_MA_DEFS = [
+  { n: 5,   label: 'MA5',        color: '#f0b90b' },
+  { n: 10,  label: 'MA10',       color: '#4cc2ff' },
+  { n: 20,  label: 'MA20',       color: '#b388ff' },
+  { n: 60,  label: 'MA60 季線',  color: '#2ebd85' },
+  { n: 120, label: 'MA120 半年線', color: '#ff8a5c' },
+  { n: 240, label: 'MA240 年線', color: '#f6465d' }
+];
+var KLINE_MA_KEY = 'tw-market-dashboard-ma-v1';
+var klineMaSelected = null;
+function loadMaSelected() {
+  if (klineMaSelected) return klineMaSelected;
+  var def = [5, 10, 20];
+  try {
+    var raw = (typeof localStorage !== 'undefined') && localStorage.getItem(KLINE_MA_KEY);
+    if (raw) {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) {
+        var valid = arr.filter(function (n) {
+          return KLINE_MA_DEFS.some(function (d) { return d.n === n; });
+        });
+        klineMaSelected = valid;
+        return klineMaSelected;
+      }
+    }
+  } catch (e) {}
+  klineMaSelected = def.slice();
+  return klineMaSelected;
+}
+function saveMaSelected() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(KLINE_MA_KEY, JSON.stringify(klineMaSelected || []));
+    }
+  } catch (e) {}
+}
+function toggleMa(n) {
+  var sel = loadMaSelected().slice();
+  var i = sel.indexOf(n);
+  if (i >= 0) sel.splice(i, 1); else sel.push(n);
+  sel.sort(function (a, b) { return a - b; });
+  klineMaSelected = sel;
+  saveMaSelected();
+  return sel;
+}
+function selectedMaSeries(bars) {
+  var sel = loadMaSelected();
+  return KLINE_MA_DEFS.filter(function (d) { return sel.indexOf(d.n) >= 0; })
+    .map(function (d) {
+      return { n: d.n, label: d.label, color: d.color, values: computeMA(bars, d.n),
+               enough: bars.length >= d.n };
+    });
 }
 
 function buildEastKlineUrl(node, secid, period) {
@@ -4169,6 +4224,22 @@ function escHtml(s) {
   });
 }
 
+function renderMaBar() {
+  if (!ui || !ui.maBar) return;
+  var sel = loadMaSelected();
+  var note = view.period && view.period.intraday ? '均線以 K 棒根數計' : '均線（日K為5日到年線）';
+  ui.maBar.innerHTML = '<span class="kline-ma-note">' + note + '</span>' +
+    KLINE_MA_DEFS.map(function (d) {
+      var on = sel.indexOf(d.n) >= 0;
+      var enough = !view.bars.length || view.bars.length >= d.n;
+      return '<button type="button" class="kline-ma-btn' + (on ? ' is-on' : '') +
+        '" data-ma="' + d.n + '" aria-pressed="' + on + '" title="' +
+        (enough ? '' : '資料不足 ' + d.n + ' 根') + '">' +
+        '<span class="kline-ma-dot" style="background:' + d.color + '"></span>' +
+        d.label + (on && !enough && view.bars.length ? '（資料不足）' : '') + '</button>';
+    }).join('');
+}
+
 function buildUi() {
   if (ui) return ui;
   var overlay = document.createElement('div');
@@ -4189,6 +4260,7 @@ function buildUi() {
         '<span class="kline-zoom-label" id="klineZoomLabel"></span>' +
         '<span class="kline-zoom-hint">滾輪／雙指縮放・拖曳平移・點按看 OHLC</span>' +
       '</div>' +
+      '<div class="kline-mabar" id="klineMaBar" role="group" aria-label="均線選擇"></div>' +
       '<div class="kline-readout" id="klineReadout" aria-live="off"></div>' +
       '<div class="kline-chart-wrap">' +
         '<canvas class="kline-canvas" id="klineCanvas" role="img" aria-label="K 線圖"></canvas>' +
@@ -4207,8 +4279,17 @@ function buildUi() {
     state: overlay.querySelector('#klineState'),
     status: overlay.querySelector('#klineStatus'),
     closeBtn: overlay.querySelector('#klineCloseBtn'),
-    zoomLabel: overlay.querySelector('#klineZoomLabel')
+    zoomLabel: overlay.querySelector('#klineZoomLabel'),
+    maBar: overlay.querySelector('#klineMaBar')
   };
+  renderMaBar();
+  ui.maBar.addEventListener('click', function (ev) {
+    var btn = ev.target.closest ? ev.target.closest('[data-ma]') : null;
+    if (!btn) return;
+    toggleMa(Number(btn.getAttribute('data-ma')));
+    renderMaBar();
+    if (view.bars.length) { draw(); renderReadout(); }
+  });
   overlay.querySelector('#klineZoomIn').addEventListener('click', function () { zoomBy(0.6, 0.5); });
   overlay.querySelector('#klineZoomOut').addEventListener('click', function () { zoomBy(1.7, 0.5); });
   overlay.querySelector('#klineZoomReset').addEventListener('click', function () {
@@ -4245,8 +4326,9 @@ function bindInteractions(canvas) {
     return clientX - rect.left;
   }
   function ratioAt(x) {
-    var g = geometry();
-    return Math.max(0, Math.min(1, (x - g.padL) / g.plotW));
+    var g = geometry(), r = visibleRange();
+    var lay = klineLayout(g, Math.max(1, r.count));
+    return Math.max(0, Math.min(1, (x - lay.offsetX) / Math.max(1, lay.usedW)));
   }
   function hoverAt(x) {
     if (!view.bars.length) return;
@@ -4300,7 +4382,7 @@ function bindInteractions(canvas) {
     if (drag && pointers[ev.pointerId]) {
       var g = geometry();
       var count2 = drag.end - drag.start;
-      var deltaBars = -(ev.clientX - drag.x) / g.plotW * count2;
+      var deltaBars = -(ev.clientX - drag.x) / klineLayout(g, count2).step;
       if (Math.abs(ev.clientX - drag.x) > 3) drag.moved = true;
       if (drag.moved) setZoom(drag.start + deltaBars, drag.end + deltaBars);
       if (ev.cancelable) ev.preventDefault();
@@ -4345,11 +4427,20 @@ function geometry() {
   return { w: w, h: h, padL: padL, padT: padT, plotW: plotW, priceH: priceH,
            volTop: padT + priceH + gap, volH: volH, hasVol: hasVol, axisW: axisW };
 }
+/* K 棒版面：間距 step 有上限，根數少時不拉滿寬、靠右顯示；
+   棒寬固定為 step 的 65%，間隙比例一致（修 13 根被拉滿、間隔過大） */
+var KLINE_MAX_STEP = 44;
+function klineLayout(g, count) {
+  var step = count > 0 ? Math.min(g.plotW / count, KLINE_MAX_STEP) : KLINE_MAX_STEP;
+  var usedW = step * count;
+  var offsetX = g.padL + Math.max(0, g.plotW - usedW); /* 靠右，左側留白 */
+  return { step: step, bodyW: Math.max(1, step * 0.65), offsetX: offsetX, usedW: usedW };
+}
 function indexAtX(x) {
   var g = geometry(), r = visibleRange();
   if (!r.count) return -1;
-  var step = g.plotW / r.count;
-  var idx = r.start + Math.floor((x - g.padL) / step);
+  var lay = klineLayout(g, r.count);
+  var idx = r.start + Math.floor((x - lay.offsetX) / lay.step);
   return Math.max(r.start, Math.min(r.end - 1, idx));
 }
 
@@ -4377,14 +4468,15 @@ function draw() {
   var muted = cssVar('--muted', '#8b94a3'), faint = cssVar('--faint', '#5d6675');
   var grid = cssVar('--border-soft', '#1b212c');
 
-  var ma5 = computeMA(bars, 5), ma10 = computeMA(bars, 10), ma20 = computeMA(bars, 20);
+  var maSeries = selectedMaSeries(bars);
   var vr = visibleRange();
   var vis = bars.slice(vr.start, vr.end);
   var hi = -Infinity, lo = Infinity, vmax = 0;
   vis.forEach(function (b, vi) {
     var i = vr.start + vi;
     hi = Math.max(hi, b.h); lo = Math.min(lo, b.l);
-    [ma5[i], ma10[i], ma20[i]].forEach(function (m) {
+    maSeries.forEach(function (ms) {
+      var m = ms.values[i];
       if (m != null) { hi = Math.max(hi, m); lo = Math.min(lo, m); }
     });
     if (b.v != null) vmax = Math.max(vmax, b.v);
@@ -4392,9 +4484,10 @@ function draw() {
   if (!(hi > lo)) { hi += 1; lo -= 1; }
   var pad = (hi - lo) * 0.06; hi += pad; lo -= pad;
   function y(price) { return g.padT + (hi - price) / (hi - lo) * g.priceH; }
-  var n = vis.length, step = g.plotW / n;
-  var bodyW = Math.max(1, Math.min(14, step * 0.68));
-  function cx(i) { return g.padL + step * (i + 0.5); }
+  var n = vis.length;
+  var lay = klineLayout(g, n);
+  var step = lay.step, bodyW = lay.bodyW;
+  function cx(i) { return lay.offsetX + step * (i + 0.5); }
 
   /* 格線 + 右軸價格 */
   ctx.font = '11px -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif';
@@ -4430,10 +4523,10 @@ function draw() {
     ctx.fillRect(cx(i) - bodyW / 2, top, bodyW, Math.max(1, bot - top));
   });
 
-  /* MA 線（資料夠才畫該段） */
-  [[ma5, '#f0b90b'], [ma10, '#4cc2ff'], [ma20, '#b388ff']].forEach(function (pair) {
-    var ma = pair[0];
-    ctx.strokeStyle = pair[1]; ctx.lineWidth = 1.2; ctx.beginPath();
+  /* MA 線（使用者自選，資料夠才畫該段） */
+  maSeries.forEach(function (ms) {
+    var ma = ms.values;
+    ctx.strokeStyle = ms.color; ctx.lineWidth = 1.2; ctx.beginPath();
     var started = false;
     for (var mi = vr.start; mi < vr.end; mi++) {
       var m = ma[mi];
@@ -4462,7 +4555,7 @@ function draw() {
   for (var ti = 0; ti < ticks; ti++) {
     var idx = ticks === 1 ? 0 : Math.round(ti * (n - 1) / (ticks - 1));
     var label = axisTimeLabel(vis[idx], view.period.id);
-    var tx = Math.max(g.padL + 18, Math.min(g.padL + g.plotW - 18, cx(idx)));
+    var tx = Math.max(lay.offsetX + 18, Math.min(g.padL + g.plotW - 18, cx(idx)));
     ctx.textAlign = 'center';
     ctx.fillText(label, tx, g.h - 10);
   }
@@ -4491,7 +4584,7 @@ function renderReadout() {
   var prevC = i > 0 ? bars[i - 1].c : b.o;
   var chg = b.c - prevC, pct = prevC ? chg / prevC * 100 : null;
   var cls = chg > 0 ? 'kline-up' : (chg < 0 ? 'kline-down' : '');
-  var ma5 = computeMA(bars, 5)[i], ma10 = computeMA(bars, 10)[i], ma20 = computeMA(bars, 20)[i];
+  var maSeries = selectedMaSeries(bars);
   var html = '<span><b>' + escHtml(b.t) + '</b></span>' +
     '<span>開 <b>' + fmtPrice2(b.o) + '</b></span>' +
     '<span>高 <b>' + fmtPrice2(b.h) + '</b></span>' +
@@ -4500,9 +4593,11 @@ function renderReadout() {
     '<span class="' + cls + '">' + (chg > 0 ? '+' : '') + fmtPrice2(chg) +
       (pct == null ? '' : '（' + (pct > 0 ? '+' : '') + pct.toFixed(2) + '%）') + '</span>';
   if (b.v != null) html += '<span>量 <b>' + fmtCompact(b.v) + '</b></span>';
-  if (ma5 != null) html += '<span class="kline-ma5">MA5 ' + fmtPrice2(ma5) + '</span>';
-  if (ma10 != null) html += '<span class="kline-ma10">MA10 ' + fmtPrice2(ma10) + '</span>';
-  if (ma20 != null) html += '<span class="kline-ma20">MA20 ' + fmtPrice2(ma20) + '</span>';
+  maSeries.forEach(function (ms) {
+    var v = ms.values[i];
+    html += '<span style="color:' + ms.color + '">' + ms.label + ' ' +
+      (v != null ? fmtPrice2(v) : '資料不足') + '</span>';
+  });
   ui.readout.innerHTML = html;
 }
 
@@ -4554,6 +4649,7 @@ function showChart() {
 
 function refresh(force) {
   setPeriodButtons();
+  renderMaBar();
   renderQuote();
   var token = ++view.token;
   view.hoverIdx = -1;
@@ -4565,6 +4661,7 @@ function refresh(force) {
     view.bars = result.bars;
     view.result = result;
     resetZoom();
+    renderMaBar();
     showChart();
     draw();
     renderReadout();
@@ -4575,7 +4672,7 @@ function refresh(force) {
       '・最新 K 棒時間（來源標示）' + last.t +
       '・抓取於台北 ' + taipeiClock(result.fetchedAt) +
       (result.fromCache ? '（快取，未重新抓取）' : '') +
-      '・紅漲綠跌，MA5/10/20 資料足夠才顯示。';
+      '・紅漲綠跌，均線可點選 MA5 到 MA240 年線，資料不足不畫。';
   }).catch(function (err) {
     if (token !== view.token || !view.open) return;
     view.bars = []; view.result = null; view.zoomStart = 0; view.zoomEnd = 0; updateZoomLabel();
@@ -4636,6 +4733,11 @@ var IndexKline = {
     buildEastKlineUrl: buildEastKlineUrl,
     buildCnyesUrl: buildCnyesUrl,
     axisTimeLabel: axisTimeLabel,
+    klineLayout: klineLayout,
+    toggleMa: toggleMa,
+    loadMaSelected: loadMaSelected,
+    selectedMaSeries: selectedMaSeries,
+    MA_DEFS: KLINE_MA_DEFS,
     loadKline: loadKline,
     fmtCompact: fmtCompact,
     visibleRange: visibleRange,

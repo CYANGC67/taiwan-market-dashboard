@@ -1,4 +1,4 @@
-/* 台股看盤終端 v2026.12.28.7 — 深色終端風格，純 CSS，無外部字型 */
+/* 台股看盤終端 v2026.12.28.8 — 深色終端風格，純 CSS，無外部字型 */
 :root{
   --bg:#0b0e13; --panel:#12161d; --panel-2:#161c26; --border:#232a35; --border-soft:#1b212c;
   --text:#e6e9ee; --muted:#8b94a3; --faint:#5d6675;
@@ -707,7 +707,7 @@ button.hot-row{cursor:pointer}
   .ai2-big{font-size:19px}
 }
 
-/* v2026.12.28.7 K 線縮放工具列＋搜尋列雙按鈕 */
+/* v2026.12.28.8 K 線縮放工具列＋搜尋列雙按鈕 */
 .kline-zoombar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
 .kline-zoom-btn{background:var(--panel-2,#161c26);color:var(--text,#e6e9ee);border:1px solid var(--border,#232a35);border-radius:6px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer;min-height:36px;min-width:64px}
 .kline-zoom-btn:hover{border-color:var(--accent,#4cc2ff);color:var(--accent,#4cc2ff)}
@@ -718,3 +718,11 @@ button.hot-row{cursor:pointer}
 .search-main{display:flex;align-items:center;gap:8px;flex:1;min-width:0;background:none;border:none;color:inherit;font:inherit;text-align:left;padding:0;cursor:pointer;min-height:32px}
 .search-add{flex:0 0 auto;background:none;border:1px solid var(--border);border-radius:6px;color:var(--accent,#4cc2ff);font:inherit;font-size:12px;padding:4px 10px;cursor:pointer;min-height:32px}
 @media (max-width:560px){.kline-zoom-hint{display:none}.kline-zoom-btn{flex:1}}
+
+/* v2026.12.28.8 均線自選列 */
+.kline-mabar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
+.kline-ma-note{font-size:12px;color:var(--muted,#8b94a3)}
+.kline-ma-btn{display:inline-flex;align-items:center;gap:6px;background:var(--panel-2,#161c26);color:var(--faint,#5d6675);border:1px solid var(--border,#232a35);border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer;min-height:32px;opacity:.65}
+.kline-ma-btn.is-on{color:var(--text,#e6e9ee);border-color:var(--accent,#4cc2ff);opacity:1}
+.kline-ma-dot{width:14px;height:3px;border-radius:2px;display:inline-block}
+@media (max-width:560px){.kline-ma-btn{padding:5px 8px;font-size:12px}}

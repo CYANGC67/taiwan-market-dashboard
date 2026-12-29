@@ -1,4 +1,4 @@
-# 外部看盤網站 — 前端說明（v2026.12.28.7）
+# 外部看盤網站 — 前端說明（v2026.12.28.8）
 
 純靜態三檔：`index.html`、`style.css`、`app.js`。無第三方字型/腳本，首屏只載本地 CSS/JS；
 新浪 script 為動態載入、不擋首屏。資料契約見任務說明（`data/master.json`、`data/history.json`、`data/global.json`，同目錄相對路徑）。
@@ -105,7 +105,7 @@
 - AI 第二批面板 #ai2Root（ai2 模組併入 app.js，自動 init）；個股詳情彈窗追加 AI2.detailHtml。
 - window.state / window.openModal 對外暴露供模組唯讀使用；既有 localStorage keys 不變，美股清單新 key tw-market-dashboard-us-watchlist-v1。
 
-## v2026.12.28.7
+## v2026.12.28.8
 
 - K 線共用元件加縮放：wheel/pinch/拖曳/按鈕/重置，visibleRange 控制顯示根數（預設最近 120、最少 20），Y 軸與量能依可見區間自動縮放，MA 以全資料計算。
 - 個股 K 棒：openStockKline(code) 共用彈窗；分K鉅亨 TWS:<代碼>:STOCK 即時聚合，日/週/月東財 178.<代碼>。詳情彈窗「看 K 棒」為所有個股入口匯流點；搜尋列改名稱開詳情＋獨立加入鈕。
