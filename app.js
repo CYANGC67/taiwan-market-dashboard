@@ -1,5 +1,5 @@
 'use strict';
-/* 台股看盤終端 v2026.12.28.6
+/* 台股看盤終端 v2026.12.28.7
    資料來源：
    - 台股個股：鉅亨 ws.api.cnyes.com（CORS *，每批最多 200 檔）
    - 美股期貨（ES/NQ/YM）/加權/日經/KOSPI/上證/深證/恒生：瀏覽器直連
@@ -19,7 +19,7 @@
    - 主檔/歷史：data/master.json、data/history.json
    原則：失敗保留上一筆真實資料並標示，絕不產生模擬數字。 */
 
-var VERSION = 'v2026.12.28.6';
+var VERSION = 'v2026.12.28.7';
 var WATCHLIST_KEY = 'tw-market-dashboard-watchlist-v1';
 var DEFAULT_WATCHLIST = ['1569', '8033', '4991', '2455', '3081', '6442', '4979', '6426', '3324', '3017'];
 var CNYES_CHUNK = 200;
@@ -1459,13 +1459,14 @@ function renderSearchDropdown() {
   dd.innerHTML = results.map(function (row) {
     var code = String(row[0]);
     var added = inWatchlist(code);
-    return '<button type="button" class="search-item" data-add="' + esc(code) + '"' +
-      (added ? ' disabled' : '') + ' role="option">' +
+    return '<div class="search-item" role="option">' +
+      '<button type="button" class="search-main" data-search-detail="' + esc(code) + '">' +
       '<span class="s-code">' + esc(code) + '</span>' +
       '<span class="s-name">' + esc(row[1] || '') + '</span>' +
-      '<span class="s-ind">' + esc(row[2] || '') + '</span>' +
-      (added ? '<span class="s-added">已加入</span>' : '<span class="s-ind">加入 +</span>') +
-      '</button>';
+      '<span class="s-ind">' + esc(row[2] || '') + '</span></button>' +
+      (added ? '<span class="s-added">已加入</span>'
+        : '<button type="button" class="search-add" data-add="' + esc(code) + '">加入 +</button>') +
+      '</div>';
   }).join('');
   dd.hidden = false;
 }
@@ -2020,6 +2021,7 @@ function renderModalInner() {
     '<div class="modal-actions">' +
     '<button type="button" class="btn" id="modalWatchBtn">' +
     (inWatch ? '從自選移除' : '加入自選') + '</button>' +
+    '<button type="button" class="btn" id="modalKlineBtn">看 K 棒</button>' +
     '<button type="button" class="btn btn-ghost" id="modalRefreshBtn">更新報價</button>' +
     '</div>' +
     '<p class="modal-source">報價來源：鉅亨網即時報價' +
@@ -2033,6 +2035,16 @@ function renderModalInner() {
     else addToWatchlist(code);
     renderModal();
     renderSearchDropdown();
+  });
+  $('modalKlineBtn').addEventListener('click', function () {
+    if (window.openStockKline) {
+      window.openStockKline(code, {
+        label: (stockName(code) || code) + ' ' + code,
+        price: q ? q.price : null, prev: q ? q.prev : null,
+        changePct: q ? q.changePct : null, time: q ? q.time : null,
+        source: '鉅亨即時報價'
+      });
+    }
   });
   $('modalRefreshBtn').addEventListener('click', function () {
     var btn = $('modalRefreshBtn');
@@ -2168,6 +2180,12 @@ function init() {
     if (!e.target.closest('.search-wrap')) hideSearchDropdown();
   });
   $('searchDropdown').addEventListener('click', function (e) {
+    var detailBtn = e.target.closest('[data-search-detail]');
+    if (detailBtn) {
+      hideSearchDropdown();
+      openModal(detailBtn.getAttribute('data-search-detail'));
+      return;
+    }
     var btn = e.target.closest('[data-add]');
     if (!btn || btn.disabled) return;
     addToWatchlist(btn.getAttribute('data-add'));
@@ -4039,6 +4057,10 @@ function loadKline(indexId, meta, period, force) {
   var src = KLINE_SOURCES[indexId] || {};
   var secid = (meta && meta.eastmoney) || src.eastmoney || null;
   var cnyesSymbol = (meta && meta.cnyesSymbol) || src.cnyesSymbol || null;
+  /* 台股個股：分K走鉅亨即時（本時段聚合），日/週/月走東財 178 代碼（最新根日期以狀態列標示） */
+  if (meta && meta.stock) {
+    if (period.intraday) secid = null; else cnyesSymbol = null;
+  }
   var ttl = period.intraday ? CACHE_TTL_INTRADAY_MS : CACHE_TTL_DAILY_MS;
 
   if (secid) {
@@ -4056,7 +4078,7 @@ function loadKline(indexId, meta, period, force) {
   }
   if (cnyesSymbol) {
     if (!period.intraday) {
-      var e1 = new Error('此指數日/週/月 K 無可用直連來源（鉅亨僅提供本交易時段分 K），不顯示假圖。');
+      var e1 = new Error('此商品日/週/月 K 無可用直連來源（鉅亨僅提供本交易時段分 K），不顯示假圖。');
       e1.code = 'nosource';
       return Promise.reject(e1);
     }
@@ -4090,7 +4112,56 @@ function withCacheFlag(result, fromCache) {
 /* ================= 彈窗 UI ================= */
 var ui = null; /* { overlay, title, quote, periods, readout, canvas, state, status, closeBtn } */
 var view = { indexId: null, meta: null, period: KLINE_PERIODS[5], bars: [], result: null,
-             hoverIdx: -1, token: 0, open: false };
+             hoverIdx: -1, token: 0, open: false, zoomStart: 0, zoomEnd: 0 };
+var KLINE_MIN_VISIBLE = 20;
+var KLINE_DEFAULT_VISIBLE = 120;
+function visibleRange() {
+  var n = view.bars.length;
+  if (!n) return { start: 0, end: 0, count: 0 };
+  var start = Math.max(0, Math.min(view.zoomStart, n - 1));
+  var end = Math.max(start + 1, Math.min(view.zoomEnd || n, n));
+  return { start: start, end: end, count: end - start };
+}
+function resetZoom() {
+  var n = view.bars.length;
+  view.zoomEnd = n;
+  view.zoomStart = Math.max(0, n - KLINE_DEFAULT_VISIBLE);
+  updateZoomLabel();
+}
+function setZoom(start, end) {
+  var n = view.bars.length;
+  if (!n) return;
+  var minCount = Math.min(KLINE_MIN_VISIBLE, n);
+  var count = Math.max(minCount, Math.min(n, Math.round(end - start)));
+  start = Math.round(start);
+  if (start < 0) start = 0;
+  if (start + count > n) start = n - count;
+  view.zoomStart = start;
+  view.zoomEnd = start + count;
+  if (view.hoverIdx >= 0 && (view.hoverIdx < start || view.hoverIdx >= start + count)) view.hoverIdx = -1;
+  updateZoomLabel();
+  draw(); renderReadout();
+}
+function zoomBy(factor, centerRatio) {
+  var r = visibleRange();
+  if (!r.count) return;
+  var ratio = (centerRatio == null ? 0.5 : Math.max(0, Math.min(1, centerRatio)));
+  var center = r.start + r.count * ratio;
+  var newCount = r.count * factor;
+  setZoom(center - newCount * ratio, center + newCount * (1 - ratio));
+}
+function panByBars(delta) {
+  var r = visibleRange();
+  if (!r.count) return;
+  setZoom(r.start + delta, r.end + delta);
+}
+function updateZoomLabel() {
+  if (!ui || !ui.zoomLabel) return;
+  var r = visibleRange();
+  ui.zoomLabel.textContent = r.count
+    ? '顯示 ' + r.count + ' / ' + view.bars.length + ' 根'
+    : '';
+}
 
 function escHtml(s) {
   return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -4111,6 +4182,13 @@ function buildUi() {
       '</div>' +
       '<button type="button" class="kline-close" id="klineCloseBtn" aria-label="關閉 K 線">關閉 ×</button></div>' +
       '<div class="kline-periods" id="klinePeriods" role="group" aria-label="K 線週期"></div>' +
+      '<div class="kline-zoombar">' +
+        '<button type="button" class="kline-zoom-btn" id="klineZoomOut" aria-label="縮小 K 線">－ 縮小</button>' +
+        '<button type="button" class="kline-zoom-btn" id="klineZoomIn" aria-label="放大 K 線">＋ 放大</button>' +
+        '<button type="button" class="kline-zoom-btn" id="klineZoomReset">重置</button>' +
+        '<span class="kline-zoom-label" id="klineZoomLabel"></span>' +
+        '<span class="kline-zoom-hint">滾輪／雙指縮放・拖曳平移・點按看 OHLC</span>' +
+      '</div>' +
       '<div class="kline-readout" id="klineReadout" aria-live="off"></div>' +
       '<div class="kline-chart-wrap">' +
         '<canvas class="kline-canvas" id="klineCanvas" role="img" aria-label="K 線圖"></canvas>' +
@@ -4128,8 +4206,14 @@ function buildUi() {
     canvas: overlay.querySelector('#klineCanvas'),
     state: overlay.querySelector('#klineState'),
     status: overlay.querySelector('#klineStatus'),
-    closeBtn: overlay.querySelector('#klineCloseBtn')
+    closeBtn: overlay.querySelector('#klineCloseBtn'),
+    zoomLabel: overlay.querySelector('#klineZoomLabel')
   };
+  overlay.querySelector('#klineZoomIn').addEventListener('click', function () { zoomBy(0.6, 0.5); });
+  overlay.querySelector('#klineZoomOut').addEventListener('click', function () { zoomBy(1.7, 0.5); });
+  overlay.querySelector('#klineZoomReset').addEventListener('click', function () {
+    resetZoom(); draw(); renderReadout();
+  });
   ui.periods.innerHTML = KLINE_PERIODS.map(function (p) {
     return '<button type="button" class="kline-period-btn" data-period="' + p.id +
       '" aria-pressed="false">' + p.label + '</button>';
@@ -4148,27 +4232,100 @@ function buildUi() {
     if (view.open && (ev.key === 'Escape' || ev.key === 'Esc')) closeIndexKline();
   });
   window.addEventListener('resize', function () { if (view.open && view.bars.length) draw(); });
-  bindCrosshair(ui.canvas);
+  bindInteractions(ui.canvas);
   return ui;
 }
 
-function bindCrosshair(canvas) {
-  function pos(ev) {
+function bindInteractions(canvas) {
+  var pointers = {};
+  var drag = null;   /* {x, start, end, moved} */
+  var pinch = null;  /* {dist, start, end, centerRatio} */
+  function posX(clientX) {
     var rect = canvas.getBoundingClientRect();
-    var cx = ev.touches && ev.touches.length ? ev.touches[0].clientX : ev.clientX;
-    return cx - rect.left;
+    return clientX - rect.left;
   }
-  function move(ev) {
+  function ratioAt(x) {
+    var g = geometry();
+    return Math.max(0, Math.min(1, (x - g.padL) / g.plotW));
+  }
+  function hoverAt(x) {
     if (!view.bars.length) return;
-    var idx = indexAtX(pos(ev));
+    var idx = indexAtX(x);
     if (idx !== view.hoverIdx) { view.hoverIdx = idx; draw(); renderReadout(); }
-    if (ev.cancelable && ev.touches) ev.preventDefault();
   }
-  canvas.addEventListener('mousemove', move);
-  canvas.addEventListener('touchstart', move, { passive: false });
-  canvas.addEventListener('touchmove', move, { passive: false });
+  canvas.addEventListener('wheel', function (ev) {
+    if (!view.bars.length) return;
+    ev.preventDefault();
+    var factor = ev.deltaY < 0 ? 0.8 : 1.25;
+    zoomBy(factor, ratioAt(posX(ev.clientX)));
+  }, { passive: false });
+  canvas.addEventListener('pointerdown', function (ev) {
+    if (!view.bars.length) return;
+    pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+    if (canvas.setPointerCapture) {
+      try { canvas.setPointerCapture(ev.pointerId); } catch (e) {}
+    }
+    var ids = Object.keys(pointers);
+    if (ids.length === 2) {
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      var r = visibleRange();
+      pinch = {
+        dist: Math.max(10, Math.hypot(a.x - b.x, a.y - b.y)),
+        start: r.start, end: r.end,
+        centerRatio: ratioAt(posX((a.x + b.x) / 2))
+      };
+      drag = null;
+    } else if (ids.length === 1) {
+      var r2 = visibleRange();
+      drag = { x: ev.clientX, start: r2.start, end: r2.end, moved: false };
+      hoverAt(posX(ev.clientX));
+    }
+    if (ev.cancelable) ev.preventDefault();
+  });
+  canvas.addEventListener('pointermove', function (ev) {
+    if (!view.bars.length) return;
+    if (pointers[ev.pointerId]) {
+      pointers[ev.pointerId] = { x: ev.clientX, y: ev.clientY };
+    }
+    var ids = Object.keys(pointers);
+    if (pinch && ids.length >= 2) {
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      var dist = Math.max(10, Math.hypot(a.x - b.x, a.y - b.y));
+      var count = (pinch.end - pinch.start) * pinch.dist / dist;
+      var center = pinch.start + (pinch.end - pinch.start) * pinch.centerRatio;
+      setZoom(center - count * pinch.centerRatio, center + count * (1 - pinch.centerRatio));
+      if (ev.cancelable) ev.preventDefault();
+      return;
+    }
+    if (drag && pointers[ev.pointerId]) {
+      var g = geometry();
+      var count2 = drag.end - drag.start;
+      var deltaBars = -(ev.clientX - drag.x) / g.plotW * count2;
+      if (Math.abs(ev.clientX - drag.x) > 3) drag.moved = true;
+      if (drag.moved) setZoom(drag.start + deltaBars, drag.end + deltaBars);
+      if (ev.cancelable) ev.preventDefault();
+      return;
+    }
+    if (ev.pointerType === 'mouse') hoverAt(posX(ev.clientX));
+  });
+  function endPointer(ev) {
+    var wasDrag = drag && drag.moved;
+    delete pointers[ev.pointerId];
+    if (Object.keys(pointers).length < 2) pinch = null;
+    if (!Object.keys(pointers).length) {
+      if (!wasDrag && view.bars.length) hoverAt(posX(ev.clientX));
+      drag = null;
+    }
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
   canvas.addEventListener('mouseleave', function () {
-    view.hoverIdx = -1; draw(); renderReadout();
+    if (!Object.keys(pointers).length) {
+      view.hoverIdx = -1; draw(); renderReadout();
+    }
+  });
+  canvas.addEventListener('dblclick', function (ev) {
+    zoomBy(0.5, ratioAt(posX(ev.clientX)));
   });
 }
 
@@ -4177,7 +4334,8 @@ function geometry() {
   var canvas = ui.canvas;
   var w = canvas.clientWidth || 320, h = canvas.clientHeight || 320;
   var axisW = w < 420 ? 46 : 56;
-  var hasVol = view.bars.some(function (b) { return b.v != null && b.v > 0; });
+  var vr = visibleRange();
+  var hasVol = view.bars.slice(vr.start, vr.end).some(function (b) { return b.v != null && b.v > 0; });
   var padL = 6, padT = 8, timeH = 20;
   var plotW = Math.max(40, w - padL - axisW);
   var availH = h - padT - timeH;
@@ -4188,11 +4346,11 @@ function geometry() {
            volTop: padT + priceH + gap, volH: volH, hasVol: hasVol, axisW: axisW };
 }
 function indexAtX(x) {
-  var g = geometry(), n = view.bars.length;
-  if (!n) return -1;
-  var step = g.plotW / n;
-  var idx = Math.floor((x - g.padL) / step);
-  return Math.max(0, Math.min(n - 1, idx));
+  var g = geometry(), r = visibleRange();
+  if (!r.count) return -1;
+  var step = g.plotW / r.count;
+  var idx = r.start + Math.floor((x - g.padL) / step);
+  return Math.max(r.start, Math.min(r.end - 1, idx));
 }
 
 function cssVar(name, fallback) {
@@ -4220,8 +4378,11 @@ function draw() {
   var grid = cssVar('--border-soft', '#1b212c');
 
   var ma5 = computeMA(bars, 5), ma10 = computeMA(bars, 10), ma20 = computeMA(bars, 20);
+  var vr = visibleRange();
+  var vis = bars.slice(vr.start, vr.end);
   var hi = -Infinity, lo = Infinity, vmax = 0;
-  bars.forEach(function (b, i) {
+  vis.forEach(function (b, vi) {
+    var i = vr.start + vi;
     hi = Math.max(hi, b.h); lo = Math.min(lo, b.l);
     [ma5[i], ma10[i], ma20[i]].forEach(function (m) {
       if (m != null) { hi = Math.max(hi, m); lo = Math.min(lo, m); }
@@ -4231,7 +4392,7 @@ function draw() {
   if (!(hi > lo)) { hi += 1; lo -= 1; }
   var pad = (hi - lo) * 0.06; hi += pad; lo -= pad;
   function y(price) { return g.padT + (hi - price) / (hi - lo) * g.priceH; }
-  var n = bars.length, step = g.plotW / n;
+  var n = vis.length, step = g.plotW / n;
   var bodyW = Math.max(1, Math.min(14, step * 0.68));
   function cx(i) { return g.padL + step * (i + 0.5); }
 
@@ -4248,7 +4409,7 @@ function draw() {
 
   /* 成交量 */
   if (g.hasVol && vmax > 0) {
-    bars.forEach(function (b, i) {
+    vis.forEach(function (b, i) {
       if (b.v == null || b.v <= 0) return;
       var vh = b.v / vmax * g.volH;
       ctx.fillStyle = b.c >= b.o ? up : down;
@@ -4261,7 +4422,7 @@ function draw() {
   }
 
   /* K 棒：紅漲綠跌 */
-  bars.forEach(function (b, i) {
+  vis.forEach(function (b, i) {
     var color = b.c >= b.o ? up : down;
     ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(cx(i), y(b.h)); ctx.lineTo(cx(i), y(b.l)); ctx.stroke();
@@ -4274,16 +4435,17 @@ function draw() {
     var ma = pair[0];
     ctx.strokeStyle = pair[1]; ctx.lineWidth = 1.2; ctx.beginPath();
     var started = false;
-    ma.forEach(function (m, i) {
-      if (m == null) return;
-      if (!started) { ctx.moveTo(cx(i), y(m)); started = true; }
-      else ctx.lineTo(cx(i), y(m));
-    });
+    for (var mi = vr.start; mi < vr.end; mi++) {
+      var m = ma[mi];
+      if (m == null) continue;
+      if (!started) { ctx.moveTo(cx(mi - vr.start), y(m)); started = true; }
+      else ctx.lineTo(cx(mi - vr.start), y(m));
+    }
     if (started) ctx.stroke();
   });
 
   /* 最新價虛線 + 右軸標籤 */
-  var last = bars[n - 1], lastY = y(last.c);
+  var last = vis[n - 1], lastY = y(last.c);
   ctx.strokeStyle = last.c >= last.o ? up : down;
   ctx.setLineDash([4, 4]); ctx.lineWidth = 1;
   ctx.beginPath(); ctx.moveTo(g.padL, lastY); ctx.lineTo(g.padL + g.plotW, lastY); ctx.stroke();
@@ -4299,7 +4461,7 @@ function draw() {
   var ticks = Math.min(5, n);
   for (var ti = 0; ti < ticks; ti++) {
     var idx = ticks === 1 ? 0 : Math.round(ti * (n - 1) / (ticks - 1));
-    var label = axisTimeLabel(bars[idx], view.period.id);
+    var label = axisTimeLabel(vis[idx], view.period.id);
     var tx = Math.max(g.padL + 18, Math.min(g.padL + g.plotW - 18, cx(idx)));
     ctx.textAlign = 'center';
     ctx.fillText(label, tx, g.h - 10);
@@ -4307,8 +4469,8 @@ function draw() {
 
   /* 十字游標 */
   var hiIdx = view.hoverIdx;
-  if (hiIdx >= 0 && hiIdx < n) {
-    var hb = bars[hiIdx], hx = cx(hiIdx), hy = y(hb.c);
+  if (hiIdx >= vr.start && hiIdx < vr.end) {
+    var hb = bars[hiIdx], hx = cx(hiIdx - vr.start), hy = y(hb.c);
     ctx.strokeStyle = muted; ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.moveTo(hx, g.padT); ctx.lineTo(hx, g.padT + g.priceH + (g.hasVol ? g.volH + 8 : 0)); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(g.padL, hy); ctx.lineTo(g.padL + g.plotW, hy); ctx.stroke();
@@ -4318,7 +4480,7 @@ function draw() {
   }
   canvas.setAttribute('aria-label',
     (view.meta && view.meta.label || view.indexId) + ' ' + view.period.label +
-    ' K 線，共 ' + n + ' 根，最新 ' + last.t + ' 收 ' + fmtPrice2(last.c));
+    ' K 線，顯示 ' + n + ' / ' + bars.length + ' 根，最新顯示 ' + last.t + ' 收 ' + fmtPrice2(last.c));
 }
 
 function renderReadout() {
@@ -4402,19 +4564,21 @@ function refresh(force) {
     if (token !== view.token || !view.open) return;
     view.bars = result.bars;
     view.result = result;
+    resetZoom();
     showChart();
     draw();
     renderReadout();
     var last = result.bars[result.bars.length - 1];
     ui.status.textContent = '來源：' + result.sourceText +
       '・共 ' + result.bars.length + ' 根' + view.period.label +
+      '（預設顯示最近 ' + visibleRange().count + ' 根，可縮放平移）' +
       '・最新 K 棒時間（來源標示）' + last.t +
       '・抓取於台北 ' + taipeiClock(result.fetchedAt) +
       (result.fromCache ? '（快取，未重新抓取）' : '') +
       '・紅漲綠跌，MA5/10/20 資料足夠才顯示。';
   }).catch(function (err) {
     if (token !== view.token || !view.open) return;
-    view.bars = []; view.result = null;
+    view.bars = []; view.result = null; view.zoomStart = 0; view.zoomEnd = 0; updateZoomLabel();
     var noSource = err.code === 'nosource' || err.code === 'nodata' || err.code === 'empty';
     showState(escHtml(noSource ? err.message
       : 'K 線載入失敗：' + err.message + '（已換節點重試，仍失敗；不顯示假圖）'), !noSource || err.code === 'empty');
@@ -4436,6 +4600,21 @@ function openIndexKline(indexId, meta) {
   refresh(false);
   if (ui.closeBtn.focus) ui.closeBtn.focus();
 }
+function openStockKline(code, meta) {
+  buildUi();
+  view.indexId = 'STOCK:' + code;
+  view.meta = Object.assign({}, meta || {}, {
+    stock: true,
+    eastmoney: '178.' + code,
+    cnyesSymbol: 'TWS:' + code + ':STOCK'
+  });
+  if (!view.meta.label) view.meta.label = code;
+  view.period = KLINE_PERIODS[5]; /* 預設日K */
+  view.open = true;
+  ui.overlay.hidden = false;
+  refresh(false);
+  if (ui.closeBtn.focus) ui.closeBtn.focus();
+}
 function closeIndexKline() {
   if (!ui) return;
   view.open = false;
@@ -4445,6 +4624,7 @@ function closeIndexKline() {
 
 var IndexKline = {
   open: openIndexKline,
+  openStock: openStockKline,
   close: closeIndexKline,
   PERIODS: KLINE_PERIODS,
   SOURCES: KLINE_SOURCES,
@@ -4457,13 +4637,20 @@ var IndexKline = {
     buildCnyesUrl: buildCnyesUrl,
     axisTimeLabel: axisTimeLabel,
     loadKline: loadKline,
-    fmtCompact: fmtCompact
+    fmtCompact: fmtCompact,
+    visibleRange: visibleRange,
+    zoomBy: zoomBy,
+    panByBars: panByBars,
+    resetZoom: resetZoom,
+    setViewBars: function (bars) { view.bars = bars; resetZoom(); },
+    getView: function () { return view; }
   }
 };
 
 if (typeof window !== 'undefined') {
   window.IndexKline = IndexKline;
   window.openIndexKline = openIndexKline;
+  window.openStockKline = openStockKline;
   window.closeIndexKline = closeIndexKline;
 }
 if (typeof module !== 'undefined' && module.exports) {
