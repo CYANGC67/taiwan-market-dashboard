@@ -1,5 +1,5 @@
 'use strict';
-/* 台股看盤終端 v2026.12.28.8
+/* 台股看盤終端 v2026.12.28.9
    資料來源：
    - 台股個股：鉅亨 ws.api.cnyes.com（CORS *，每批最多 200 檔）
    - 美股期貨（ES/NQ/YM）/加權/日經/KOSPI/上證/深證/恒生：瀏覽器直連
@@ -19,7 +19,7 @@
    - 主檔/歷史：data/master.json、data/history.json
    原則：失敗保留上一筆真實資料並標示，絕不產生模擬數字。 */
 
-var VERSION = 'v2026.12.28.8';
+var VERSION = 'v2026.12.28.9';
 var WATCHLIST_KEY = 'tw-market-dashboard-watchlist-v1';
 var DEFAULT_WATCHLIST = ['1569', '8033', '4991', '2455', '3081', '6442', '4979', '6426', '3324', '3017'];
 var CNYES_CHUNK = 200;
@@ -400,7 +400,12 @@ function applyGlobalSeed(json) {
   });
 }
 
-function loadGlobal() {
+var lastGlobalFetchAt = 0;
+function loadGlobal(force) {
+  /* 快照約 5 分鐘才更新：一般輪詢最多 55 秒抓一次，省請求；
+     啟動/手動/回前景 force 立即抓。 */
+  if (!force && Date.now() - lastGlobalFetchAt < 55000) return Promise.resolve(null);
+  lastGlobalFetchAt = Date.now();
   return fetchJson('data/global.json?ts=' + Date.now(), 8000).then(function (json) {
     applyGlobalSeed(json);
     state.globalUpdatedAt = new Date();
@@ -1191,6 +1196,7 @@ function parseCnyesRow(row) {
     limitUp: num(row['75']),
     limitDown: num(row['76']),
     time: ts ? new Date(ts * 1000) : null,
+    source: '鉅亨',
     fetchedAt: Date.now()
   };
 }
@@ -1210,7 +1216,12 @@ function fetchCnyes(codes) {
       var ok = 0;
       rows.forEach(function (row) {
         var q = parseCnyesRow(row);
-        if (q) { state.quotes[q.code] = q; ok++; }
+        if (!q) return;
+        /* 只採用不比現有舊的資料：來源偶回舊快照時不蓋掉較新報價 */
+        var old = state.quotes[q.code];
+        if (old && old.time && q.time && q.time.getTime() < old.time.getTime()) return;
+        if (old && q.price == null && old.price != null) return;
+        state.quotes[q.code] = q; ok++;
       });
       return { ok: ok };
     });
@@ -1230,7 +1241,8 @@ function stockIndustry(code) {
 /* ================= 全球指數渲染 + 延遲狀態 ================= */
 /* 落後顯示秒級精度：<90 秒顯示秒，>=90 秒顯示分（過期門檻仍為開盤中 >2 分） */
 function formatLag(lagSec) {
-  var s = Math.max(0, Math.floor(lagSec));
+  /* 以 5 秒為單位顯示，避免每秒重繪整排指數卡 */
+  var s = Math.max(0, Math.floor(lagSec / 5) * 5);
   return s < 90 ? '落後 ' + s + '秒' : '落後 ' + Math.floor(s / 60) + '分';
 }
 function indexStatus(idx, now) {
@@ -1324,10 +1336,14 @@ function renderIndices() {
       '<span class="index-source" title="' + esc(sourceText) + '">' + esc(sourceText) + '</span></div>' +
       '</div>';
   }).join('');
-  $('indicesGrid').innerHTML = html;
-  INDEX_DEFS.forEach(function (def) {
-    drawIntraday($('intraday-' + def.key), state.indices[def.key]);
-  });
+  /* 內容沒變不重寫 DOM/不重畫 canvas（1 秒時鐘呼叫時多半命中） */
+  if (html !== renderIndices._lastHtml) {
+    renderIndices._lastHtml = html;
+    $('indicesGrid').innerHTML = html;
+    INDEX_DEFS.forEach(function (def) {
+      drawIntraday($('intraday-' + def.key), state.indices[def.key]);
+    });
+  }
 
   var notes = [];
   if (state.eastmoneyError) {
@@ -1391,7 +1407,8 @@ function renderWatchlist() {
     box.innerHTML = state.watchlist.map(function (code) {
       var q = state.quotes[code];
       var cls = q ? dirClass(q.changePct) : 'flat';
-      var sub = esc(stockIndustry(code)) + (q && q.time ? '・' + fmtTaipeiTime(q.time) : '') + quoteStaleTag(q);
+      var sub = esc(stockIndustry(code)) + (q && q.time ? '・' + fmtTaipeiTime(q.time) : '') +
+        (q && q.source === '東財備援' ? '・東財備援' : '') + quoteStaleTag(q);
       return '<div class="watch-row" data-code="' + esc(code) + '" role="button" tabindex="0" ' +
         'aria-label="' + esc(code + ' ' + stockName(code)) + ' 詳情">' +
         '<div class="watch-id"><span class="watch-code">' + esc(code) + '</span>' +
@@ -1406,19 +1423,85 @@ function renderWatchlist() {
   }
   var note = state.watchlist.length + ' 檔';
   if (state.watchUpdatedAt) note += '｜更新 ' + fmtTaipeiTime(state.watchUpdatedAt);
+  if (state.watchBackupNote) note += '｜' + state.watchBackupNote;
   if (state.watchError) note += '｜更新失敗（' + state.watchError + '），顯示上一筆';
   $('watchNote').textContent = note;
 }
 
 var watchFetching = false;
+/* 自選備援：鉅亨失敗或盤中報價過期 >2 分時，改抓東財台股批次
+   （secid 178.<代碼>，節點輪替、只採用比現有新的資料，明標來源）。
+   2026-12-29 實測：部分節點回空、部分正常，故輪替最多 6 節點。 */
+function fetchEastWatchBackup(codes) {
+  if (!codes.length) return Promise.resolve(0);
+  var secids = codes.map(function (c) { return '178.' + c; }).join(',');
+  var path = '/api/qt/ulist.np/get?fltt=2&invt=2&secids=' + secids +
+    '&fields=f2,f3,f12,f13,f15,f16,f17,f18,f124';
+  return fetchEastmoneyParsed(path, eastmoneyStartIdx, function (json) {
+    var diff = json && json.data && json.data.diff;
+    if (!Array.isArray(diff) || !diff.length) return null;
+    var out = {};
+    diff.forEach(function (row) {
+      var price = num(row.f2);
+      if (!row.f12 || price == null || price <= 0) return;
+      var ts = num(row.f124);
+      out[String(row.f12)] = {
+        price: price, prev: num(row.f18), changePct: num(row.f3),
+        open: num(row.f17), high: num(row.f15), low: num(row.f16),
+        time: (ts != null && ts > 0) ? new Date(ts * 1000) : null
+      };
+    });
+    return Object.keys(out).length ? out : null;
+  }, 6).then(function (map) {
+    var adopted = 0;
+    Object.keys(map).forEach(function (code) {
+      var b = map[code], old = state.quotes[code];
+      if (old && old.time && b.time && b.time.getTime() <= old.time.getTime()) return;
+      var q = old || { code: code, name: stockName(code), volume: null, amount: null };
+      q.price = b.price;
+      if (b.prev != null && b.prev > 0) q.prev = b.prev;
+      q.changePct = b.changePct != null ? b.changePct
+        : (q.prev ? (q.price - q.prev) / q.prev * 100 : q.changePct);
+      q.change = q.prev ? q.price - q.prev : q.change;
+      if (b.open != null) q.open = b.open;
+      if (b.high != null) q.high = b.high;
+      if (b.low != null) q.low = b.low;
+      q.time = b.time || q.time;
+      q.source = '東財備援';
+      q.fetchedAt = Date.now();
+      state.quotes[code] = q;
+      adopted++;
+    });
+    return adopted;
+  }).catch(function () { return 0; });
+}
 function refreshWatchlistQuotes() {
   if (watchFetching || !state.watchlist.length) return Promise.resolve();
   watchFetching = true;
-  return fetchCnyes(state.watchlist.slice()).then(function () {
+  var codes = state.watchlist.slice();
+  var cnyesErr = null;
+  return fetchCnyes(codes).then(function () {
     state.watchUpdatedAt = new Date();
     state.watchError = null;
   }).catch(function (err) {
+    cnyesErr = err;
     state.watchError = err.message;
+  }).then(function () {
+    /* 盤中缺漏或過期 >2 分的檔才走備援，控制請求量 */
+    var need = codes.filter(function (c) {
+      var q = state.quotes[c];
+      if (!q || q.price == null) return true;
+      return taiwanMarketOpen() && q.time &&
+        (Date.now() - q.time.getTime()) > 120000;
+    });
+    if (!need.length && !cnyesErr) { state.watchBackupNote = null; return 0; }
+    return fetchEastWatchBackup(need.length ? need : codes).then(function (n) {
+      state.watchBackupNote = n
+        ? '東財備援 ' + n + ' 檔（鉅亨' + (cnyesErr ? '失敗' : '過期') + '）'
+        : (cnyesErr ? '備援亦失敗，顯示上一筆' : null);
+      if (n) { state.watchUpdatedAt = new Date(); state.watchError = null; }
+      return n;
+    });
   }).then(function () {
     watchFetching = false;
     renderWatchlist();
@@ -2128,7 +2211,7 @@ function renderAll() {
 
 /* ================= 啟動 ================= */
 function loadDataFiles() {
-  return Promise.allSettled([loadMaster(), loadHistory(), loadGlobal()]).then(function () {
+  return Promise.allSettled([loadMaster(), loadHistory(), loadGlobal(true)]).then(function () {
     renderAll();
   });
 }
@@ -2138,7 +2221,7 @@ function refreshRealtime(includeIntraday) {
   loadEastIndices();
   loadTxf();
   if (includeIntraday) loadIntraday();
-  loadGlobal().then(function () { renderIndices(); renderBanners(); })
+  loadGlobal(!!includeIntraday).then(function () { renderIndices(); renderBanners(); })
     .catch(function () { renderIndices(); renderBanners(); });
   refreshWatchlistQuotes().then(renderBanners);
 }
@@ -3780,13 +3863,13 @@ if (document.readyState === 'loading') {
   /* ai.json 立即抓（不等片段插入，window.aiExplainHtml 也能早點有法人/新聞）；
      之後每 5 分鐘重抓。 */
   loadAiJson();
-  setInterval(loadAiJson, 5 * 60 * 1000);
+  setInterval(function () { if (!document.hidden) loadAiJson(); }, 5 * 60 * 1000);
 
   /* 每 8 秒：檢查到價提醒＋重繪目前分頁（內容沒變跳過 DOM 寫入） */
   setInterval(function () {
     if (!initialized) return;
-    checkAlerts();
-    renderActiveTab(false);
+    checkAlerts(); /* 到價提醒背景分頁照常檢查 */
+    if (!document.hidden) renderActiveTab(false);
   }, 8000);
 
   if (!init()) {

@@ -726,3 +726,13 @@ button.hot-row{cursor:pointer}
 .kline-ma-btn.is-on{color:var(--text,#e6e9ee);border-color:var(--accent,#4cc2ff);opacity:1}
 .kline-ma-dot{width:14px;height:3px;border-radius:2px;display:inline-block}
 @media (max-width:560px){.kline-ma-btn{padding:5px 8px;font-size:12px}}
+
+/* v2026.12.28.9 手機溢出防護 */
+canvas,img{max-width:100%}
+.watch-sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel-note{overflow-wrap:anywhere}
+@media (max-width:560px){
+  .kline-canvas{height:300px}
+  .topbar{flex-wrap:wrap;row-gap:4px}
+  .index-foot{font-size:10.5px}
+}
